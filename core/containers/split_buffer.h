@@ -48,7 +48,7 @@ namespace qx {
 		OutputIter uninitialized_relocate(InputIter first, InputIter last, OutputIter out) {
 			for (auto it{first}; it != last; ++it) {
 				std::construct_at(out, std::move(*it));
-				std::destroy_at(it);
+				std::destroy_at(std::addressof(*it));
 				++out;
 			}
 		}
