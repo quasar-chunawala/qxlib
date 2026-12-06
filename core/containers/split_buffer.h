@@ -39,6 +39,16 @@ namespace xstd {
 		return out;
 	}
 
+	template <typename InputIter, typename OutputIter>
+	requires std::is_nothrow_move_constructible_v<std::iter_value_t<InputIter>>
+	OutputIter uninitialized_relocate(InputIter first, InputIter last, OutputIter out) {
+		for (auto it{first}; it != last; ++it) {
+			std::construct_at(out, std::move(*it));
+			std::destroy_at(it);
+			++out;
+		}
+	}
+
 	/**
 	 * @brief A SplitBuffer is a contiguous array data structure. It may hold spare capacity at both ends of the
 	 * sequence. This allow a SplitBuffer to grow both the front and the back without relocating its contents until
@@ -159,7 +169,7 @@ namespace xstd {
 		}
 
 		constexpr void swap(SplitBuffer &other) {
-			this->swap(other);
+			swap(*this, other);
 		}
 
 		/**
@@ -175,10 +185,10 @@ namespace xstd {
 
 		constexpr SplitBuffer(size_type capacity, size_type start) {
 			if (capacity > 0) {
-				std::byte *raw_mem = static_cast<std::byte *>(operator new(sizeof(T) * capacity));
+				std::byte *raw_mem = (std::byte *)(operator new(sizeof(T) * capacity));
 				front_cap_ = raw_mem;
 				begin_ = front_cap_ + start;
-				end_ = begin_ + 1;
+				end_ = begin_;
 				back_cap_ = front_cap_ + capacity;
 			}
 		}
@@ -327,7 +337,7 @@ namespace xstd {
 		}
 
 		void swap(vector &other) {
-			this->swap(other);
+			swap(*this, other);
 		}
 
 		constexpr vector &operator=(const vector &other) {
@@ -364,6 +374,37 @@ namespace xstd {
 
 		[[nodiscard]] constexpr bool empty() {
 			return split_buffer_.empty();
+		}
+
+		constexpr void relocate_data() {
+			size_type old_capacity = capacity();
+			size_type new_capacity = std::max<size_type>(2 * old_capacity, 8);
+			SplitBuffer<T> new_buf(new_capacity, 0);
+			new_buf.move_to_end(std::move(split_buffer_));
+			new_buf.swap(split_buffer_);
+		}
+
+		template <typename... Args>
+		requires std::is_constructible_v<T, Args...>
+		constexpr void emplace_back(Args &&...args) {
+			if (split_buffer_.back_spare() == 0) {
+				if (split_buffer_.front_spare() > 0) {
+					if constexpr (std::is_nothrow_copy_constructible_v<value_type>) {
+						size_type d = split_buffer_.front_spare();
+						d = (d + 1) / 2;
+						auto new_begin = split_buffer_.begin() - d;
+						auto new_end = new_begin + size();
+						uninitialized_relocate(split_buffer_.begin(), split_buffer_.end(), new_begin);
+						split_buffer_.set_valid_range(new_begin, new_end);
+					} else {
+						relocate_data();
+					}
+				} else {
+					relocate_data();
+				}
+			}
+
+			split_buffer_.construct_at_end(std::forward<Args>(args)...);
 		}
 
 	private:

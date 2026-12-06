@@ -25,7 +25,7 @@
 // conditions that will hold true regarding the return value of the
 // function when it completes execution normally.
 //
-// An invariant is a condition on the state ofan object, or a set of
+// An invariant is a condition on the state of an object, or a set of
 // obsets, that is maintained over a certain amount of time.
 // A class invariant is a condition that a class type maintains
 // throughout the lifetime of an object. There are other kinds of
@@ -44,7 +44,7 @@
 #endif
 
 // If the hardening level chosen by the user is invalid, error out
-#if QX_HARDENING_MODE != QX_HARDENING_MODE_NONE && QX_HARDENING_MODE != QX_HARDENING_MODE_FAST &&              \
+#if QX_HARDENING_MODE != QX_HARDENING_MODE_NONE && QX_HARDENING_MODE != QX_HARDENING_MODE_FAST &&                      \
     QX_HARDENING_MODE != QX_HARDENING_MODE_DEBUG
 	#error QX_HARDENING_MODE must be set to one of the following values: \
 QX_HARDENING_MODE_NONE, \
@@ -94,14 +94,24 @@ namespace xstd {
 		int line_number_;
 		const char *category_;
 
-		[[nodiscard]] const char *expression() const { return expression_; }
-		[[nodiscard]] const char *file_name() const { return file_name_; }
+		[[nodiscard]] const char *expression() const {
+			return expression_;
+		}
+		[[nodiscard]] const char *file_name() const {
+			return file_name_;
+		}
 
-		[[nodiscard]] const char *comment() const { return comment_; }
+		[[nodiscard]] const char *comment() const {
+			return comment_;
+		}
 
-		[[nodiscard]] int line_number() const { return line_number_; }
+		[[nodiscard]] int line_number() const {
+			return line_number_;
+		}
 
-		[[nodiscard]] const char *category() const { return category_; }
+		[[nodiscard]] const char *category() const {
+			return category_;
+		}
 	};
 
 	using ViolationHandler = void (*)(const AssertViolation &);
@@ -142,9 +152,13 @@ namespace xstd {
 			std::fflush(stderr);
 		}
 
-		static void set_contract_fail_handler(ViolationHandler handler) { violationHandler = handler; }
+		static void set_contract_fail_handler(ViolationHandler handler) {
+			violationHandler = handler;
+		}
 
-		static void contract_fail_handler(const AssertViolation &violation) { (*violationHandler)(violation); }
+		static void contract_fail_handler(const AssertViolation &violation) {
+			(*violationHandler)(violation);
+		}
 
 	private:
 		static inline ViolationHandler violationHandler{&contract_fail_handler_default};
@@ -157,11 +171,11 @@ namespace xstd {
 	#define QX_ON_FAILURE(cond, category, msg) QX_TRAP()
 #elif QX_ASSERT_MODE == QX_ASSERT_MODE_LOG_TRAP
   // TODO : Implement LOG_TRAP case
-	#define QX_ON_FAILURE(cond, category, msg)                                                                       \
-		(::xstd::Assert::contract_fail_handler(QX_VIOLATION(cond, category, msg)),                                   \
+	#define QX_ON_FAILURE(cond, category, msg)                                                                         \
+		(::xstd::Assert::contract_fail_handler(QX_VIOLATION(cond, category, msg)),                                     \
 		 QX_TRAP_WITH_MSG(#cond, __FILE__ ":" QX_STRINGIFY(__LINE__) ": " msg category))
 #elif QX_ASSERT_MODE == QX_ASSERT_MODE_ABORT
-	#define QX_ON_FAILURE(cond, category, msg)                                                                       \
+	#define QX_ON_FAILURE(cond, category, msg)                                                                         \
 		(::xstd::Assert::contract_fail_handler(QX_VIOLATION(cond, category, msg)), std::abort())
 #elif QX_ASSERT_MODE == QX_ASSER_MODE_LOG_ABORT
 	#define QX_ON_FAILURE(cond, category, msg) std::abort()
@@ -222,9 +236,9 @@ namespace xstd {
 #elif QX_HARDENING_MODE == QX_HARDENING_MODE_FAST
 
 	// Enabled checks.
-	#define QX_ASSERT_VALID_INPUT_RANGE(expression, message)                                                         \
+	#define QX_ASSERT_VALID_INPUT_RANGE(expression, message)                                                           \
 		QX_CONTRACT_ASSERT(expression, "valid-input-range", message)
-	#define QX_ASSERT_VALID_ELEMENT_ACCESS(expression, message)                                                      \
+	#define QX_ASSERT_VALID_ELEMENT_ACCESS(expression, message)                                                        \
 		QX_CONTRACT_ASSERT(expression, "valid-element-access", message)
   // Disabled checks.
 	// On most modern platforms, dereferencing a null pointer does not
@@ -240,20 +254,20 @@ namespace xstd {
 
 #elif QX_HARDENING_MODE == QX_HARDENING_MODE_EXTENSIVE
   // Enabled checks.
-	#define QX_ASSERT_VALID_INPUT_RANGE(expression, message)                                                         \
+	#define QX_ASSERT_VALID_INPUT_RANGE(expression, message)                                                           \
 		QX_CONTRACT_ASSERT(expression, "valid-input-range", message)
-	#define QX_ASSERT_VALID_ELEMENT_ACCESS(expression, message)                                                      \
+	#define QX_ASSERT_VALID_ELEMENT_ACCESS(expression, message)                                                        \
 		QX_CONTRACT_ASSERT(expression, "valid-element-access", message)
 	#define QX_ASSERT_NON_NULL(expression, message) QX_CONTRACT_ASSERT(expression, "non-null", message)
-	#define QX_ASSERT_NON_OVERLAPPING_RANGES(expression, message)                                                    \
+	#define QX_ASSERT_NON_OVERLAPPING_RANGES(expression, message)                                                      \
 		QX_CONTRACT_ASSERT(expression, "non-overlapping-ranges", message)
-	#define QX_ASSERT_VALID_DEALLOCATION(expression, message)                                                        \
+	#define QX_ASSERT_VALID_DEALLOCATION(expression, message)                                                          \
 		QX_CONTRACT_ASSERT(expression, "valid-deallocation", message)
-	#define QX_ASSERT_VALID_EXTERNAL_API_CALL(expression, message)                                                   \
+	#define QX_ASSERT_VALID_EXTERNAL_API_CALL(expression, message)                                                     \
 		QX_CONTRACT_ASSERT(expression, "valid-external-api-call", message)
-	#define QX_ASSERT_COMPATIBLE_ALLOCATOR(expression, message)                                                      \
+	#define QX_ASSERT_COMPATIBLE_ALLOCATOR(expression, message)                                                        \
 		QX_CONTRACT_ASSERT(expression, "compatible-allocator", message)
-	#define QX_ASSERT_ARGUMENT_WITHIN_DOMAIN(expression, message)                                                    \
+	#define QX_ASSERT_ARGUMENT_WITHIN_DOMAIN(expression, message)                                                      \
 		QX_CONTRACT_ASSERT(expression, "argument-within-domain", message)
 	#define QX_ASSERT_PEDANTIC(expression, message) QX_CONTRACT_ASSERT(expression, "pedantic", message)
 	#define QX_ASSERT_UNCATEGORIZED(expression, message) QX_CONTRACT_ASSERT(expression, "uncategorized", message)
@@ -267,11 +281,15 @@ namespace xstd {
 
 namespace xstd {
 	// This scope guard is an RAII wrapper.
-	template <typename Func> struct PostConditionScopeGuard {
+	template <typename Func>
+	struct PostConditionScopeGuard {
 		Func func_;
 		int exceptions_;
 
-		explicit PostConditionScopeGuard(Func &&func) : func_(func), exceptions_{std::uncaught_exceptions()} {}
+		explicit PostConditionScopeGuard(Func &&func)
+		    : func_(func),
+		      exceptions_{std::uncaught_exceptions()} {
+		}
 
 		~PostConditionScopeGuard() {
 			if (std::uncaught_exceptions() == exceptions_)
