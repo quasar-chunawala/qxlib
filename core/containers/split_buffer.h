@@ -45,15 +45,21 @@ namespace qx {
 			return out;
 		}
 
+		// uninitialized_relocate relocates the objects in [first,last). Relocation means that
+		// the objects in [first,last) are placed into out, as if by move-construct and destroy
+		// Precondition: out doesn't contain any objects and [first,last) contains objects.
+		// Postcondition: out contains the objects from [first,last) and [first,last) doesn't contain
+		// objects.
 		template <std::input_iterator InputIter, std::forward_iterator OutputIter>
-		requires std::is_nothrow_move_constructible_v<std::iter_value_t<InputIter>>
 		void uninitialized_relocate(InputIter first, InputIter last, OutputIter out) {
-			while (first != last) {
-				std::construct_at(std::addressof(*out), std::move(*first));
-				std::destroy_at(std::addressof(*first));
-				++first;
+			auto old_out = out;
+			auto guard = ExceptionGuard([&]() { std::destroy(old_out, out); });
+			for (auto it{first}; it != last; ++it) {
+				std::construct_at(std::addressof(*out), std::move_if_noexcept(*it));
 				++out;
 			}
+			guard.complete();
+			std::destroy(first, last);
 		}
 
 		/**
@@ -396,39 +402,54 @@ namespace qx {
 				return split_buffer_.empty();
 			}
 
-			constexpr void grow_and_relocate() {
+			template <typename... Args>
+			constexpr void grow_and_relocate(Args &&...args) {
 				size_type old_capacity = capacity();
 				size_type new_capacity = std::max<size_type>(2 * old_capacity, 8);
 				SplitBuffer<T> new_buf(new_capacity, 0);
-				auto guard = ExceptionGuard([&]() { new_buf.destroy_split_buffer(); });
-				for (auto it{begin()}; it != end(); ++it) {
-					new_buf.construct_at_end(std::move_if_noexcept(*it));
-				}
-				guard.complete();
+				new_buf.construct_at_end(std::forward<Args>(args)...);
+				auto new_begin = new_buf.begin() - std::distance(begin(), end());
+				uninitialized_relocate(begin(), end(), new_begin);
 				split_buffer_.swap(new_buf);
 			}
 
 			template <typename... Args>
-			requires std::is_constructible_v<T, Args...>
-			constexpr void emplace_back(Args &&...args) {
+			constexpr void emplace_back_assume_capacity(Args &&...args) {
 				if (split_buffer_.back_spare() == 0) {
-					if (split_buffer_.front_spare() > 0) {
-						if constexpr (std::is_nothrow_move_constructible_v<value_type>) {
-							size_type d = split_buffer_.front_spare();
-							d = (d + 1) / 2;
-							auto new_begin = split_buffer_.begin() - d;
-							auto new_end = new_begin + size();
-							uninitialized_relocate(split_buffer_.begin(), split_buffer_.end(), new_begin);
-							split_buffer_.set_valid_range(new_begin, new_end);
-						} else {
-							grow_and_relocate();
+					if constexpr (std::is_nothrow_move_constructible_v<value_type>) {
+						value_type val_copy = value_type(args...);
+						size_type d = split_buffer_.front_spare();
+						d = (d + 1) / 2;
+						for (auto it{begin()}; it != end(); ++it) {
+							std::construct_at(std::addressof(*it) - d, std::move(*it));
+							std::destroy_at(std::addressof(*it));
 						}
+						split_buffer_.set_valid_range(begin() - d, begin() - d + size());
+						split_buffer_.construct_at_end(val_copy);
 					} else {
-						grow_and_relocate();
+						grow_and_relocate(std::forward<Args>(args)...);
 					}
+				} else {
+					split_buffer_.construct_at_end(std::forward<Args>(args)...);
 				}
+			}
 
-				split_buffer_.construct_at_end(std::forward<Args>(args)...);
+			template <typename... Args>
+			constexpr void emplace_back_slow_path(Args &&...args) {
+				grow_and_relocate(std::forward<Args>(args)...);
+			}
+
+			// Appends a new element to the end of the container. The element is constructed in-place.
+			// If an exception is thrown for any reason, this function has no effect(strong exception safety
+			// guarantee).
+			template <typename... Args>
+			requires std::is_constructible_v<T, Args...>
+			constexpr reference emplace_back(Args &&...args) {
+				if (size() != capacity()) {
+					emplace_back_assume_capacity(std::forward<Args>(args)...);
+				} else {
+					emplace_back_slow_path(std::forward<Args>(args)...);
+				}
 			}
 
 		private:
