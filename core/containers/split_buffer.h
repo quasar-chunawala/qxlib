@@ -410,6 +410,8 @@ namespace qx {
 				new_buf.construct_at_end(std::forward<Args>(args)...);
 				auto new_begin = new_buf.begin() - std::distance(begin(), end());
 				uninitialized_relocate(begin(), end(), new_begin);
+				new_buf.set_data(new_begin);
+				split_buffer_.set_sentinel(split_buffer_.begin());
 				split_buffer_.swap(new_buf);
 			}
 
