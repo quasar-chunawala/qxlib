@@ -2,7 +2,7 @@
 #include <utility>
 
 // Compiler Explorer: https://compiler-explorer.com/z/var7onqaW
-namespace xstd {
+namespace qx {
 
 	/**
 	 * @brief The default deleter for the managed object
@@ -275,4 +275,4 @@ namespace xstd {
 	private:
 		pointer m_underlying_ptr;
 	};
-} // namespace xstd
+} // namespace qx

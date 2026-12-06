@@ -29,6 +29,7 @@ set(CORE_HEADERS
     "${QX_CORE_ROOT}/configuration/hardening.h"
     "${QX_CORE_ROOT}/containers/forward_list.h"
     "${QX_CORE_ROOT}/containers/vector.h"
+    "${QX_CORE_ROOT}/containers/split_buffer.h"
     "${QX_CORE_ROOT}/lock_free/spsc_queue.h"
     "${QX_CORE_ROOT}/smart_pointers/shared_ptr.h"
     "${QX_CORE_ROOT}/smart_pointers/unique_ptr.h"

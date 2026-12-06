@@ -3,7 +3,7 @@
 #include <memory>
 #include <utility>
 
-namespace xstd {
+namespace qx {
 
 	template <typename T> class shared_ptr_base {
 	public:
@@ -406,4 +406,4 @@ namespace xstd {
 	// TODO: Implement the array-version of make_shared<T[]>() available
 	// since C++20
 
-} // namespace xstd
+} // namespace qx

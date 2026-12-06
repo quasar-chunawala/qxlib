@@ -6,7 +6,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace xstd {
+namespace qx {
 
 	template <typename T> class vector {
 		using value_type = T;
@@ -290,7 +290,7 @@ namespace xstd {
 				size_type num_elems_to_shift = std::distance(pos_, end());
 				size_type remaining_capacity = capacity() - size();
 
-				xstd::vector<T> temp;
+				qx::vector<T> temp;
 				// handle self-referential insertion
 				if ((first_ >= begin() && first_ < end()) && last_ > begin() && last_ <= end()) {
 					for (auto it{first_}; it != last_; ++it)
@@ -359,4 +359,4 @@ namespace xstd {
 			return pos_;
 		}
 	};
-} // namespace xstd
+} // namespace qx

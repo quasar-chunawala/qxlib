@@ -32,7 +32,7 @@
 // invariants such as loop invariants. Often these are expected to hold
 // on the entry or exit of functions
 
-// qc::xstd provides several hardening modes, where each mode enables a
+// qx provides several hardening modes, where each mode enables a
 // set of assertions that prevent UB caused by contract violations.
 // of the library. Different hardening modes make different tradeoffs
 // between checking and runtime performance.
@@ -85,7 +85,7 @@ QX_HARDENING_MODE_DEBUG
 	#endif
 #endif
 
-namespace xstd {
+namespace qx {
 
 	struct AssertViolation {
 		const char *expression_; // stringified condition
@@ -116,7 +116,7 @@ namespace xstd {
 
 	using ViolationHandler = void (*)(const AssertViolation &);
 
-} // namespace xstd
+} // namespace qx
 
 // Definition of QX_TRAP_WITH_MSG macro
 // __builtin_verbose_trap is clang only
@@ -139,11 +139,11 @@ namespace xstd {
 	#define QX_STRINGIFY(x) QX_STRINGIFY_IMPL(x)
 #endif
 
-#define QX_VIOLATION(cond, category, msg) ::xstd::AssertViolation(#cond, msg, __FILE__, __LINE__, category)
+#define QX_VIOLATION(cond, category, msg) ::qx::AssertViolation(#cond, msg, __FILE__, __LINE__, category)
 
-namespace xstd {
+namespace qx {
 	struct Assert {
-		static void contract_fail_handler_default(const xstd::AssertViolation &violation) {
+		static void contract_fail_handler_default(const qx::AssertViolation &violation) {
 			std::fprintf(stderr,
 			             "%s:%d: contract violation: %s\n",
 			             violation.file_name(),
@@ -163,7 +163,7 @@ namespace xstd {
 	private:
 		static inline ViolationHandler violationHandler{&contract_fail_handler_default};
 	};
-} // namespace xstd
+} // namespace qx
 
 #if QX_ASSERT_MODE == QX_ASSERT_MODE_NONE
 	#define QX_CONTRACT_ASSERT(cond, category, msg) ((void)0)
@@ -172,11 +172,11 @@ namespace xstd {
 #elif QX_ASSERT_MODE == QX_ASSERT_MODE_LOG_TRAP
   // TODO : Implement LOG_TRAP case
 	#define QX_ON_FAILURE(cond, category, msg)                                                                         \
-		(::xstd::Assert::contract_fail_handler(QX_VIOLATION(cond, category, msg)),                                     \
+		(::qx::Assert::contract_fail_handler(QX_VIOLATION(cond, category, msg)),                                     \
 		 QX_TRAP_WITH_MSG(#cond, __FILE__ ":" QX_STRINGIFY(__LINE__) ": " msg category))
 #elif QX_ASSERT_MODE == QX_ASSERT_MODE_ABORT
 	#define QX_ON_FAILURE(cond, category, msg)                                                                         \
-		(::xstd::Assert::contract_fail_handler(QX_VIOLATION(cond, category, msg)), std::abort())
+		(::qx::Assert::contract_fail_handler(QX_VIOLATION(cond, category, msg)), std::abort())
 #elif QX_ASSERT_MODE == QX_ASSER_MODE_LOG_ABORT
 	#define QX_ON_FAILURE(cond, category, msg) std::abort()
 #endif
@@ -279,7 +279,7 @@ namespace xstd {
 #define QX_CONCAT_IMPL(a, b) a##b
 #define QX_CONCAT(a, b) QX_CONCAT_IMPL(a, b)
 
-namespace xstd {
+namespace qx {
 	// This scope guard is an RAII wrapper.
 	template <typename Func>
 	struct PostConditionScopeGuard {
@@ -296,12 +296,12 @@ namespace xstd {
 				func_();
 		}
 	};
-} // namespace xstd
+} // namespace qx
 
 #if QX_HARDENING_MODE == QX_HARDENING_MODE_DEBUG
 	#define QX_RECORD_OLD_VALUE(var_name, expression) const auto var_name = (expression)
 	#define QX_CONTRACT_POSTCONDITION(expression, msg)
-::xstd::PostConditionScopeGuard QX_CONCAT(_qxlibpostcondition_, __COUNTER__) {
+::qx::PostConditionScopeGuard QX_CONCAT(_qxlibpostcondition_, __COUNTER__) {
 	[&] {
 		QX_CONTRACT_ASSERT(expression, "post-condition", message);
 	}

@@ -60,7 +60,7 @@ struct ThrowOnCopyConstruct {
 };
 
 TEST(VectorTest, DefaultConstructorTest) {
-	xstd::vector<int> v;
+	qx::vector<int> v;
 	EXPECT_EQ(v.empty(), true);
 }
 
@@ -70,14 +70,14 @@ TEST(VectorTest, ThrowDuringDefaultConstructionTest) {
 	EXPECT_EQ(ThrowOnValueConstruct::deallocation_count, 0);
 	ThrowOnValueConstruct::throw_after_ = 2;
 
-	EXPECT_THROW({ xstd::vector<ThrowOnValueConstruct> v(5); }, std::runtime_error);
+	EXPECT_THROW({ qx::vector<ThrowOnValueConstruct> v(5); }, std::runtime_error);
 
 	EXPECT_EQ(ThrowOnValueConstruct::default_construct_count_, 2);
 	EXPECT_EQ(ThrowOnValueConstruct::deallocation_count, 2);
 }
 
 TEST(VectorTest, InitializerListTest) {
-	xstd::vector<int> v{1, 2, 3, 4, 5};
+	qx::vector<int> v{1, 2, 3, 4, 5};
 	EXPECT_EQ(!v.empty(), true);
 	EXPECT_EQ(v.size(), 5);
 	EXPECT_TRUE(v.capacity() > 0);
@@ -92,7 +92,7 @@ TEST(VectorTest, ThrowDuringInitializerListCtorTest) {
 
 	EXPECT_THROW(
 	    {
-		    xstd::vector<ThrowOnCopyConstruct> v({ThrowOnCopyConstruct(),
+		    qx::vector<ThrowOnCopyConstruct> v({ThrowOnCopyConstruct(),
 		                                          ThrowOnCopyConstruct(),
 		                                          ThrowOnCopyConstruct(),
 		                                          ThrowOnCopyConstruct(),
@@ -106,7 +106,7 @@ TEST(VectorTest, ThrowDuringInitializerListCtorTest) {
 }
 
 TEST(VectorTest, ParameterizedConstructorTest) {
-	xstd::vector v(10, 5.5);
+	qx::vector v(10, 5.5);
 	EXPECT_EQ(v.size(), 10);
 	for (size_t i{0}; i < v.size(); ++i) {
 		EXPECT_EQ(v[i], 5.5);
@@ -117,7 +117,7 @@ TEST(VectorTest, ThrowDuringFillDataTest) {
 	ThrowOnCopyConstruct::reset();
 	ThrowOnCopyConstruct::throw_after_ = 2;
 
-	EXPECT_THROW({ xstd::vector<ThrowOnCopyConstruct> v(10, ThrowOnCopyConstruct()); }, std::runtime_error);
+	EXPECT_THROW({ qx::vector<ThrowOnCopyConstruct> v(10, ThrowOnCopyConstruct()); }, std::runtime_error);
 
 	EXPECT_EQ(ThrowOnCopyConstruct::default_construct_count_, 1);
 	EXPECT_EQ(ThrowOnCopyConstruct::copy_construct_count_, 2);
@@ -125,8 +125,8 @@ TEST(VectorTest, ThrowDuringFillDataTest) {
 }
 
 TEST(VectorTest, CopyConstructorTest) {
-	xstd::vector v1{1.0, 2.0, 3.0, 4.0, 5.0};
-	xstd::vector v2(v1);
+	qx::vector v1{1.0, 2.0, 3.0, 4.0, 5.0};
+	qx::vector v2(v1);
 
 	EXPECT_EQ(v1.size() == v2.size(), true);
 
@@ -142,17 +142,17 @@ TEST(VectorTest, ThrowDuringCopyConstructionTest) {
 	EXPECT_EQ(ThrowOnCopyConstruct::deallocation_count, 0);
 	ThrowOnCopyConstruct::throw_after_ = 2;
 
-	xstd::vector<ThrowOnCopyConstruct> v1(5);
+	qx::vector<ThrowOnCopyConstruct> v1(5);
 
-	EXPECT_THROW({ xstd::vector<ThrowOnCopyConstruct> v2(v1); }, std::runtime_error);
+	EXPECT_THROW({ qx::vector<ThrowOnCopyConstruct> v2(v1); }, std::runtime_error);
 
 	EXPECT_EQ(ThrowOnCopyConstruct::copy_construct_count_, 2);
 	EXPECT_EQ(ThrowOnCopyConstruct::deallocation_count, 2);
 }
 
 TEST(VectorTest, MoveConstructorTest) {
-	xstd::vector<int> v1{1, 2, 3};
-	xstd::vector<int> v2(std::move(v1));
+	qx::vector<int> v1{1, 2, 3};
+	qx::vector<int> v2(std::move(v1));
 	EXPECT_EQ(v1.size(), 0);
 	EXPECT_EQ(v1.capacity(), 0);
 	EXPECT_EQ(v2.size(), 3);
@@ -161,8 +161,8 @@ TEST(VectorTest, MoveConstructorTest) {
 }
 
 TEST(VectorTest, CopyAssignmentTest) {
-	xstd::vector<int> v1{1, 2, 3};
-	xstd::vector<int> v2;
+	qx::vector<int> v1{1, 2, 3};
+	qx::vector<int> v2;
 	v2 = v1;
 
 	EXPECT_EQ(v1.size(), v2.size());
@@ -174,8 +174,8 @@ TEST(VectorTest, CopyAssignmentTest) {
 }
 
 TEST(VectorTest, MoveAssignmentTest) {
-	xstd::vector<int> v1{1, 2, 3};
-	xstd::vector<int> v2;
+	qx::vector<int> v1{1, 2, 3};
+	qx::vector<int> v2;
 	v2 = std::move(v1);
 
 	EXPECT_EQ(v1.size(), 0);
@@ -187,7 +187,7 @@ TEST(VectorTest, MoveAssignmentTest) {
 }
 
 TEST(VectorTest, AtTest) {
-	xstd::vector<int> v{1, 2, 3};
+	qx::vector<int> v{1, 2, 3};
 	EXPECT_EQ(v.at(0), 1);
 	EXPECT_EQ(v.at(1), 2);
 	EXPECT_EQ(v.at(2), 3);
@@ -196,20 +196,20 @@ TEST(VectorTest, AtTest) {
 }
 
 TEST(VectorTest, SubscriptOperatorTest) {
-	xstd::vector<int> v{1, 2, 3};
+	qx::vector<int> v{1, 2, 3};
 	for (int i{0}; i < v.size(); ++i) {
 		EXPECT_EQ(v[i], i + 1);
 	}
 }
 
 TEST(VectorTest, FrontAndBackTest) {
-	xstd::vector<int> v{1, 2, 3};
+	qx::vector<int> v{1, 2, 3};
 	EXPECT_EQ(v.front(), 1);
 	EXPECT_EQ(v.back(), 3);
 }
 
 TEST(VectorTest, EmptyTest) {
-	xstd::vector<int> v;
+	qx::vector<int> v;
 	EXPECT_EQ(v.empty(), true);
 
 	v.push_back(42);
@@ -217,7 +217,7 @@ TEST(VectorTest, EmptyTest) {
 }
 
 TEST(VectorTest, SizeAndCapacityTest) {
-	xstd::vector<int> v;
+	qx::vector<int> v;
 	EXPECT_EQ(v.size(), 0);
 	EXPECT_GE(v.capacity(), 0);
 
@@ -231,12 +231,12 @@ TEST(VectorTest, SizeAndCapacityTest) {
 }
 
 TEST(VectorTest, ReserveTest) {
-	xstd::vector<int> v1;
+	qx::vector<int> v1;
 	v1.reserve(10);
 	EXPECT_GE(v1.capacity(), 10);
 	EXPECT_EQ(v1.size(), 0);
 
-	xstd::vector<int> v2{1, 2, 3, 4, 5, 6, 7};
+	qx::vector<int> v2{1, 2, 3, 4, 5, 6, 7};
 	size_t old_capacity = v2.capacity();
 	EXPECT_GE(v2.capacity(), 7);
 	EXPECT_EQ(v2.size(), 7);
@@ -249,7 +249,7 @@ TEST(VectorTest, ReserveTest) {
 }
 
 TEST(VectorTest, ResizeTest) {
-	xstd::vector<int> v{1, 2, 3};
+	qx::vector<int> v{1, 2, 3};
 	v.resize(5);
 
 	EXPECT_EQ(v.size(), 5);
@@ -266,7 +266,7 @@ TEST(VectorTest, ResizeTest) {
 }
 
 TEST(VectorTest, PushBackTest) {
-	xstd::vector<int> v;
+	qx::vector<int> v;
 	v.push_back(1);
 	v.push_back(2);
 	v.push_back(3);
@@ -284,7 +284,7 @@ TEST(VectorTest, PushBackSelfReferenceTest) {
 	// a dangling reference, if it refers to the old storage (an element of
 	// the vector itself e.g. vec.back()). This test is meant for such an
 	// edge case.
-	xstd::vector<int> vec{1};
+	qx::vector<int> vec{1};
 	for (size_t i{0}; i < 64; ++i) {
 		vec.push_back(vec.back());
 		EXPECT_EQ(vec.back(), 1);
@@ -297,7 +297,7 @@ TEST(VectorTest, EmplaceBackTest) {
 		Point(int a, int b) : x(a), y(b) {}
 	};
 
-	xstd::vector<Point> v;
+	qx::vector<Point> v;
 	v.emplace_back(1, 2);
 	v.emplace_back(3, 4);
 
@@ -309,88 +309,88 @@ TEST(VectorTest, EmplaceBackTest) {
 }
 
 TEST(VectorTest, PopBackTest) {
-	xstd::vector<int> v = {1, 2, 3};
+	qx::vector<int> v = {1, 2, 3};
 	EXPECT_EQ(v.size(), 3);
 	v.pop_back();
 	EXPECT_EQ(v.size(), 2);
-	EXPECT_EQ(v, xstd::vector<int>({1, 2}));
+	EXPECT_EQ(v, qx::vector<int>({1, 2}));
 }
 
 TEST(VectorTest, InsertAtBeginning) {
-	xstd::vector<int> v = {1, 2, 3};
-	xstd::vector<int> src = {10, 20};
+	qx::vector<int> v = {1, 2, 3};
+	qx::vector<int> src = {10, 20};
 
 	auto it = v.insert(v.begin(), src.begin(), src.end());
 
 	EXPECT_EQ(v.size(), 5);
 	EXPECT_EQ(it, v.begin());
-	xstd::vector<int> result{10, 20, 1, 2, 3};
+	qx::vector<int> result{10, 20, 1, 2, 3};
 	for (size_t i{0}; i < result.size(); ++i)
 		EXPECT_EQ(v.at(i), result.at(i));
 }
 
 TEST(VectorTest, InsertAtEnd) {
-	xstd::vector<int> v = {1, 2, 3};
-	xstd::vector<int> src = {10, 20};
+	qx::vector<int> v = {1, 2, 3};
+	qx::vector<int> src = {10, 20};
 
 	auto it = v.insert(v.end(), src.begin(), src.end());
 
 	EXPECT_EQ(v.size(), 5);
-	EXPECT_EQ(v, (xstd::vector<int>{1, 2, 3, 10, 20}));
+	EXPECT_EQ(v, (qx::vector<int>{1, 2, 3, 10, 20}));
 }
 
 TEST(VectorTest, InsertInMiddle) {
-	xstd::vector<int> v = {1, 2, 3, 4};
-	xstd::vector<int> src = {10, 20};
+	qx::vector<int> v = {1, 2, 3, 4};
+	qx::vector<int> src = {10, 20};
 
 	auto it = v.insert(v.begin() + 2, src.begin(), src.end());
 
 	EXPECT_EQ(v.size(), 6);
 	EXPECT_EQ(it, v.begin() + 2);
-	EXPECT_EQ(v, (xstd::vector<int>{1, 2, 10, 20, 3, 4}));
+	EXPECT_EQ(v, (qx::vector<int>{1, 2, 10, 20, 3, 4}));
 }
 
 TEST(VectorTest, InsertEmptyRange) {
-	xstd::vector<int> v = {1, 2, 3};
-	xstd::vector<int> src;
+	qx::vector<int> v = {1, 2, 3};
+	qx::vector<int> src;
 
 	auto it = v.insert(v.begin() + 1, src.begin(), src.end());
 
 	EXPECT_EQ(v.size(), 3);
-	EXPECT_EQ(v, (xstd::vector<int>{1, 2, 3}));
+	EXPECT_EQ(v, (qx::vector<int>{1, 2, 3}));
 }
 
 TEST(VectorTest, InsertIntoEmptyVector) {
-	xstd::vector<int> v;
-	xstd::vector<int> src = {1, 2, 3};
+	qx::vector<int> v;
+	qx::vector<int> src = {1, 2, 3};
 
 	auto it = v.insert(v.begin(), src.begin(), src.end());
 
 	EXPECT_EQ(v.size(), 3);
 	EXPECT_EQ(it, v.begin());
-	EXPECT_EQ(v, (xstd::vector<int>{1, 2, 3}));
+	EXPECT_EQ(v, (qx::vector<int>{1, 2, 3}));
 }
 
 TEST(VectorTest, InsertWithinCapacity) {
-	xstd::vector<int> v;
+	qx::vector<int> v;
 	v.reserve(10);
 	EXPECT_GE(v.capacity(), 10);
 	v.push_back(1);
 	v.push_back(2);
 	v.push_back(3);
 
-	xstd::vector<int> src = {10, 20};
+	qx::vector<int> src = {10, 20};
 	v.insert(v.begin() + 1, src.begin(), src.end());
 
-	EXPECT_EQ(v, (xstd::vector<int>{1, 10, 20, 2, 3}));
+	EXPECT_EQ(v, (qx::vector<int>{1, 10, 20, 2, 3}));
 	EXPECT_GE(v.capacity(), 10);
 }
 
 TEST(VectorTest, InsertRequiresReallocation) {
-	xstd::vector<int> v = {1, 2, 3};
+	qx::vector<int> v = {1, 2, 3};
 	size_t old_cap = v.capacity();
 
-	xstd::vector<int> src(100, 99);
+	qx::vector<int> src(100, 99);
 	v.insert(v.begin() + 1, src.begin(), src.end());
 
 	EXPECT_GT(v.capacity(), old_cap);
@@ -404,38 +404,38 @@ TEST(VectorTest, InsertRequiresReallocation) {
 }
 
 TEST(VectorTest, SelfInsertFromBeginning) {
-	xstd::vector<int> v = {1, 2, 3, 4, 5};
+	qx::vector<int> v = {1, 2, 3, 4, 5};
 
 	// Insert first 3 elements at position 2
 	v.insert(v.begin() + 2, v.begin(), v.begin() + 3);
 
-	EXPECT_EQ(v, (xstd::vector<int>{1, 2, 1, 2, 3, 3, 4, 5}));
+	EXPECT_EQ(v, (qx::vector<int>{1, 2, 1, 2, 3, 3, 4, 5}));
 }
 
 TEST(VectorTest, SelfInsertFromMiddle) {
-	xstd::vector<int> v = {1, 2, 3, 4, 5};
+	qx::vector<int> v = {1, 2, 3, 4, 5};
 
 	// Insert middle elements at beginning
 	v.insert(v.begin(), v.begin() + 1, v.begin() + 4);
 
 	EXPECT_EQ(v.size(), 8);
-	EXPECT_EQ(v, (xstd::vector<int>{2, 3, 4, 1, 2, 3, 4, 5}));
+	EXPECT_EQ(v, (qx::vector<int>{2, 3, 4, 1, 2, 3, 4, 5}));
 }
 
 TEST(VectorTest, SelfInsertFromEnd) {
-	xstd::vector<int> v = {1, 2, 3, 4, 5};
+	qx::vector<int> v = {1, 2, 3, 4, 5};
 
 	// Insert last 2 elements in middle
 	v.insert(v.begin() + 2, v.end() - 2, v.end());
 
-	EXPECT_EQ(v, (xstd::vector<int>{1, 2, 4, 5, 3, 4, 5}));
+	EXPECT_EQ(v, (qx::vector<int>{1, 2, 4, 5, 3, 4, 5}));
 }
 
 TEST(VectorTest, SelfInsertOverlappingRanges) {
-	xstd::vector<int> v = {1, 2, 3, 4, 5};
+	qx::vector<int> v = {1, 2, 3, 4, 5};
 
 	// Insert range that overlaps with insertion point
 	v.insert(v.begin() + 2, v.begin() + 1, v.begin() + 4);
 
-	EXPECT_EQ(v, (xstd::vector<int>{1, 2, 2, 3, 4, 3, 4, 5}));
+	EXPECT_EQ(v, (qx::vector<int>{1, 2, 2, 3, 4, 3, 4, 5}));
 }

@@ -5,7 +5,7 @@
 #include <shared_mutex>
 #include <type_traits>
 
-namespace xstd {
+namespace qx {
 	template <typename T> class threadsafe_queue {
 	private:
 		std::queue<T> m_queue;
@@ -109,4 +109,4 @@ namespace xstd {
 			not_empty_.notify_one();
 		}
 	};
-} // namespace xstd
+} // namespace qx

@@ -13,7 +13,7 @@
 
 // Godbolt: https://compiler-explorer.com/z/vjKh4WP1E
 
-namespace xstd {
+namespace qx {
 	template <typename InputIter, typename OutputIter>
 	OutputIter uninitialized_move_if_no_except(InputIter first, InputIter last, OutputIter out) noexcept(
 	    std::is_nothrow_move_constructible_v<std::iter_value_t<InputIter>> ||
@@ -426,4 +426,4 @@ namespace xstd {
 			}
 		}
 	};
-} // namespace xstd
+} // namespace qx

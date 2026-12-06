@@ -6,7 +6,7 @@
 // default constructor
 // ----------------------------------------------------------------
 TEST(DefaultConstructor, IsEmpty) {
-	xstd::string s;
+	qx::string s;
 	EXPECT_EQ(s.size(), 0);
 	EXPECT_TRUE(s.empty());
 	EXPECT_GT(s.capacity(), 0);
@@ -16,7 +16,7 @@ TEST(DefaultConstructor, IsEmpty) {
 // from literal constructor
 // ----------------------------------------------------------------
 TEST(FromLiteralConstructor, ShortString) {
-	xstd::string s("hello");
+	qx::string s("hello");
 	EXPECT_FALSE(s.empty());
 	EXPECT_EQ(s.size(), 5);
 	EXPECT_GT(s.capacity(), 0);
@@ -24,14 +24,14 @@ TEST(FromLiteralConstructor, ShortString) {
 
 // TODO: Fix failing tests on win64
 //  TEST(FromLiteralConstructor, LongString) {
-//  	xstd::string s("C++ is a general-purpose programming language");
+//  	qx::string s("C++ is a general-purpose programming language");
 //  	EXPECT_FALSE(s.empty());
 //  	EXPECT_EQ(s.size(), 45);
 //  	EXPECT_GT(s.capacity(), 0);
 //  }
 
 TEST(FromLiteralConstructor, EmbeddedNull) {
-	xstd::string s("hello\0world");
+	qx::string s("hello\0world");
 	EXPECT_FALSE(s.empty());
 	EXPECT_EQ(s.size(), 5);
 	EXPECT_GT(s.capacity(), 0);
@@ -41,21 +41,21 @@ TEST(FromLiteralConstructor, EmbeddedNull) {
 // copy constructor
 // ----------------------------------------------------------------
 TEST(CopyConstructor, ShortString) {
-	xstd::string s1("Short");
-	xstd::string c1(s1);
+	qx::string s1("Short");
+	qx::string c1(s1);
 	EXPECT_EQ(c1.size(), 5);
 }
 
 TEST(CopyConstructor, LongString) {
-	xstd::string s2("Long string for copying over the heap");
-	xstd::string c2(s2);
+	qx::string s2("Long string for copying over the heap");
+	qx::string c2(s2);
 	EXPECT_EQ(c2.size(), s2.size());
 }
 
 TEST(CopyConstructor, EmbeddedNull) {
 	char data[] = {'a', '\0', 'b'};
-	xstd::string s3(data, data + 3);
-	xstd::string c3(s3);
+	qx::string s3(data, data + 3);
+	qx::string c3(s3);
 	EXPECT_EQ(c3.size(), 3);
 	EXPECT_EQ(c3[1], '\0');
 }
@@ -64,8 +64,8 @@ TEST(CopyConstructor, EmbeddedNull) {
 // copy assignment
 // ----------------------------------------------------------------
 TEST(CopyAssignment, SSOToSSO) {
-	xstd::string s1("A");
-	xstd::string s2("B");
+	qx::string s1("A");
+	qx::string s2("B");
 	s1 = s2;
 	EXPECT_EQ(s1.size(), 1);
 	EXPECT_EQ(s1[0], 'B');
@@ -74,8 +74,8 @@ TEST(CopyAssignment, SSOToSSO) {
 
 // TODO: Fix failing tests on win64
 //  TEST(CopyAssignment, LongToLong) {
-//  	xstd::string s1("This is a very long string that currently lives on the heap.");
-//  	xstd::string s2("And this is another long string, also on the heap, "
+//  	qx::string s1("This is a very long string that currently lives on the heap.");
+//  	qx::string s2("And this is another long string, also on the heap, "
 //  	                "but different.");
 //  	const char *old_ptr = s1.data();
 //  	s1 = s2;
@@ -85,23 +85,23 @@ TEST(CopyAssignment, SSOToSSO) {
 //  }
 
 TEST(CopyAssignment, LongToShort) {
-	xstd::string s1("Long strings take up heap memory.");
-	xstd::string s2("Short");
+	qx::string s1("Long strings take up heap memory.");
+	qx::string s2("Short");
 	s1 = s2;
 	EXPECT_EQ(s1.size(), 5);
 }
 
 TEST(CopyAssignment, ShortToLong) {
-	xstd::string s1("Short");
-	xstd::string s2("Long strings take up heap memory.");
+	qx::string s1("Short");
+	qx::string s2("Long strings take up heap memory.");
 	s1 = s2;
 	EXPECT_EQ(s1.size(), s2.size());
 }
 
 TEST(CopyAssignment, EmbeddedNull) {
 	char data[] = {'x', '\0', 'y', 'z'};
-	xstd::string s1(data, data + 4);
-	xstd::string s2("Placeholder");
+	qx::string s1(data, data + 4);
+	qx::string s2("Placeholder");
 	s2 = s1;
 	EXPECT_EQ(s2.size(), 4);
 	EXPECT_EQ(s2[1], '\0');
@@ -109,8 +109,8 @@ TEST(CopyAssignment, EmbeddedNull) {
 }
 
 TEST(CopyAssignment, SelfAssignment) {
-	xstd::string s1("Self Assignment Test");
-	xstd::string *ptr = &s1;
+	qx::string s1("Self Assignment Test");
+	qx::string *ptr = &s1;
 	s1 = *ptr;
 	EXPECT_EQ(s1.size(), 20);
 	EXPECT_EQ(std::strcmp(s1.data(), "Self Assignment Test"), 0);
@@ -120,9 +120,9 @@ TEST(CopyAssignment, SelfAssignment) {
 // move constructor
 // ----------------------------------------------------------------
 TEST(MoveConstructor, ShortSSO) {
-	xstd::string source("Short SSO");
+	qx::string source("Short SSO");
 	const char *original_data_addr = source.data();
-	xstd::string destination(std::move(source));
+	qx::string destination(std::move(source));
 	EXPECT_EQ(destination.size(), 9);
 	EXPECT_EQ(std::strcmp(destination.data(), "Short SSO"), 0);
 	EXPECT_NE(destination.data(), original_data_addr);
@@ -131,10 +131,10 @@ TEST(MoveConstructor, ShortSSO) {
 
 // TODO: Fix this failing test on Win64
 //  TEST(MoveConstructor, LongHeap) {
-//  	xstd::string source("This is a very long string that lives on the heap.");
+//  	qx::string source("This is a very long string that lives on the heap.");
 //  	size_t original_size = source.size();
 //  	const char *original_heap_ptr = source.data();
-//  	xstd::string destination(std::move(source));
+//  	qx::string destination(std::move(source));
 //  	EXPECT_EQ(destination.size(), original_size);
 //  	EXPECT_EQ(destination.data(), original_heap_ptr);
 //  	EXPECT_TRUE(source.data() == nullptr || source.size() == 0);
@@ -142,8 +142,8 @@ TEST(MoveConstructor, ShortSSO) {
 
 TEST(MoveConstructor, EmbeddedNull) {
 	char null_data[] = {'m', '\0', 'v', 'e'};
-	xstd::string source(null_data, null_data + 4);
-	xstd::string destination(std::move(source));
+	qx::string source(null_data, null_data + 4);
+	qx::string destination(std::move(source));
 	EXPECT_EQ(destination.size(), 4);
 	EXPECT_EQ(destination[1], '\0');
 	EXPECT_EQ(std::memcmp(destination.data(), null_data, 4), 0);
@@ -153,8 +153,8 @@ TEST(MoveConstructor, EmbeddedNull) {
 // move assignment
 // ----------------------------------------------------------------
 TEST(MoveAssignment, SSOToSSO) {
-	xstd::string s1("Original");
-	xstd::string s2("New");
+	qx::string s1("Original");
+	qx::string s2("New");
 	s1 = std::move(s2);
 	EXPECT_EQ(s1.size(), 3);
 	EXPECT_EQ(std::strcmp(s1.data(), "New"), 0);
@@ -163,8 +163,8 @@ TEST(MoveAssignment, SSOToSSO) {
 
 // TODO: Fix this failing test on Win64
 // TEST(MoveAssignment, LongToLong) {
-// 	xstd::string s1("This is a very long string currently occupying the heap memory.");
-// 	xstd::string s2("Another extremely long string that we will move into "
+// 	qx::string s1("This is a very long string currently occupying the heap memory.");
+// 	qx::string s2("Another extremely long string that we will move into "
 // 	                "the first one.");
 // 	const char *s2_heap_ptr = s2.data();
 // 	size_t s2_size = s2.size();
@@ -175,24 +175,24 @@ TEST(MoveAssignment, SSOToSSO) {
 // }
 
 TEST(MoveAssignment, LongToShort) {
-	xstd::string s1("A long string that will be overwritten by a short moved string.");
-	xstd::string s2("Short");
+	qx::string s1("A long string that will be overwritten by a short moved string.");
+	qx::string s2("Short");
 	s1 = std::move(s2);
 	EXPECT_EQ(s1.size(), 5);
 }
 
 TEST(MoveAssignment, EmbeddedNull) {
 	char data[] = {'m', '\0', 'v', 'e'};
-	xstd::string s1(data, data + 4);
-	xstd::string s2("Temporary");
+	qx::string s1(data, data + 4);
+	qx::string s2("Temporary");
 	s2 = std::move(s1);
 	EXPECT_EQ(s2.size(), 4);
 	EXPECT_EQ(s2[1], '\0');
 }
 
 TEST(MoveAssignment, SelfMove) {
-	xstd::string s1("Don't break me");
-	xstd::string *ptr = &s1;
+	qx::string s1("Don't break me");
+	qx::string *ptr = &s1;
 	s1 = std::move(*ptr);
 	EXPECT_EQ(s1.size(), 14);
 	EXPECT_EQ(std::strcmp(s1.data(), "Don't break me"), 0);
@@ -202,14 +202,14 @@ TEST(MoveAssignment, SelfMove) {
 // reserve
 // ----------------------------------------------------------------
 TEST(Reserve, ShortNoOp) {
-	xstd::string s("A");
+	qx::string s("A");
 	s.reserve(10);
 	EXPECT_EQ(s.capacity(), 22);
 }
 
 // TODO:Fix this failing test on Win64
 // TEST(Reserve, LongGrowth) {
-// 	xstd::string s("A");
+// 	qx::string s("A");
 // 	s.reserve(50);
 // 	EXPECT_GE(s.capacity(), 50);
 // 	EXPECT_FALSE(s.empty());
@@ -220,7 +220,7 @@ TEST(Reserve, ShortNoOp) {
 // TODO: Fix this failing test on Win64
 // TEST(Reserve, EmbeddedNull) {
 // 	char data[] = {'x', '\0', 'y'};
-// 	xstd::string s(data, data + 3);
+// 	qx::string s(data, data + 3);
 // 	s.reserve(100);
 // 	EXPECT_EQ(s.size(), 3);
 // 	EXPECT_EQ(s[1], '\0');
@@ -230,7 +230,7 @@ TEST(Reserve, ShortNoOp) {
 // push_back
 // ----------------------------------------------------------------
 TEST(PushBack, ShortSSO) {
-	xstd::string s;
+	qx::string s;
 	s.push_back('A');
 	s.push_back('B');
 	s.push_back('C');
@@ -242,7 +242,7 @@ TEST(PushBack, ShortSSO) {
 
 // TODO: Fix failing tests on win64
 // TEST(PushBack, SSOToHeapTransition) {
-// 	xstd::string s;
+// 	qx::string s;
 // 	for (int i = 0; i < 23; ++i)
 // 		s.push_back('x');
 // 	EXPECT_EQ(s.size(), 23);
@@ -255,7 +255,7 @@ TEST(PushBack, ShortSSO) {
 // }
 
 TEST(PushBack, EmbeddedNull) {
-	xstd::string s("Start");
+	qx::string s("Start");
 	s.push_back('\0');
 	s.push_back('Z');
 	EXPECT_EQ(s.size(), 7);
@@ -268,7 +268,7 @@ TEST(PushBack, EmbeddedNull) {
 // pop_back
 // ----------------------------------------------------------------
 TEST(PopBack, ShortSSO) {
-	xstd::string s("ABC");
+	qx::string s("ABC");
 	s.pop_back();
 	EXPECT_EQ(s.size(), 2);
 	EXPECT_EQ(s[0], 'A');
@@ -278,7 +278,7 @@ TEST(PopBack, ShortSSO) {
 
 // TODO: Fix this failing test on Win64
 // TEST(PopBack, LongHeap) {
-// 	xstd::string s("123456789012345678901234");
+// 	qx::string s("123456789012345678901234");
 // 	size_t original_size = s.size();
 // 	size_t original_capacity = s.capacity();
 // 	for (size_t i{1}; i <= 23; ++i) {
@@ -291,7 +291,7 @@ TEST(PopBack, ShortSSO) {
 
 TEST(PopBack, EmbeddedNull) {
 	char null_data[] = {'a', 'b', '\0', 'c'};
-	xstd::string s(null_data, null_data + 4);
+	qx::string s(null_data, null_data + 4);
 	s.pop_back();
 	EXPECT_EQ(s.size(), 3);
 	EXPECT_EQ(s.back(), '\0');
@@ -302,7 +302,7 @@ TEST(PopBack, EmbeddedNull) {
 // insert
 // ----------------------------------------------------------------
 TEST(Insert, ShortSSOExternalRange) {
-	xstd::string s("AC");
+	qx::string s("AC");
 	char b = 'B';
 	s.insert(s.begin() + 1, &b, &b + 1);
 	EXPECT_EQ(s.size(), 3);
@@ -311,7 +311,7 @@ TEST(Insert, ShortSSOExternalRange) {
 
 // TODO: Fix this failing test on win64
 // TEST(Insert, LongHeapExternalRange) {
-// 	xstd::string s("This is a long string.");
+// 	qx::string s("This is a long string.");
 // 	const char *extra = " Indeed!";
 // 	s.insert(s.end() - 1, extra, extra + std::strlen(extra));
 // 	EXPECT_EQ(s.size(), 22 + 8);
@@ -319,7 +319,7 @@ TEST(Insert, ShortSSOExternalRange) {
 // }
 
 TEST(Insert, EmbeddedNull) {
-	xstd::string s("a");
+	qx::string s("a");
 	char nulls[] = {'\0', 'b'};
 	s.insert(s.end(), nulls, nulls + 2);
 	EXPECT_EQ(s.size(), 3);
@@ -329,8 +329,8 @@ TEST(Insert, EmbeddedNull) {
 
 // TODO: Fix the failing test on CI
 // TEST(Insert, SSOToHeapTransition) {
-// 	xstd::string s("Small");
-// 	xstd::string long_val(50, 'z');
+// 	qx::string s("Small");
+// 	qx::string long_val(50, 'z');
 // 	s.insert(s.begin() + 1, long_val.begin(), long_val.end());
 // 	EXPECT_EQ(s.size(), 55);
 // 	EXPECT_EQ(s[0], 'S');
@@ -344,7 +344,7 @@ TEST(Insert, EmbeddedNull) {
 // }
 
 TEST(Insert, SelfReferential) {
-	xstd::string s("Hello");
+	qx::string s("Hello");
 	s.insert(s.begin(), s.begin(), s.end());
 	EXPECT_EQ(s.size(), 10);
 	EXPECT_EQ(std::strcmp(s.data(), "HelloHello"), 0);
@@ -352,8 +352,8 @@ TEST(Insert, SelfReferential) {
 
 // Fix this failing test on Win64
 // TEST(Insert, SelfReferentialWithReallocation) {
-// 	xstd::string s("Trigger");
-// 	xstd::string padding(20, '!');
+// 	qx::string s("Trigger");
+// 	qx::string padding(20, '!');
 // 	s.insert(s.end(), padding.begin(), padding.end());
 // 	s.insert(s.begin(), s.begin(), s.end());
 // 	EXPECT_EQ(s.size(), 54);
@@ -363,7 +363,7 @@ TEST(Insert, SelfReferential) {
 // erase
 // ----------------------------------------------------------------
 TEST(Erase, ShortSSOMiddle) {
-	xstd::string s("ABXCD");
+	qx::string s("ABXCD");
 	auto it = s.erase(s.begin() + 2, s.begin() + 3);
 	EXPECT_EQ(s.size(), 4);
 	EXPECT_EQ(std::strcmp(s.data(), "ABCD"), 0);
@@ -373,7 +373,7 @@ TEST(Erase, ShortSSOMiddle) {
 
 // TODO: Fix failing tests on Win64
 // TEST(Erase, LongHeapEraseToEnd) {
-// 	xstd::string s("This is a long string that we will truncate.");
+// 	qx::string s("This is a long string that we will truncate.");
 // 	s.erase(s.begin() + 26, s.end());
 // 	EXPECT_EQ(s.size(), 26);
 // 	EXPECT_EQ(std::strcmp(s.data(), "This is a long string that"), 0);
@@ -382,7 +382,7 @@ TEST(Erase, ShortSSOMiddle) {
 
 TEST(Erase, EmbeddedNull) {
 	char data[] = {'a', 'b', '\0', 'c', 'd'};
-	xstd::string s(data, data + 5);
+	qx::string s(data, data + 5);
 	s.erase(s.begin() + 2, s.begin() + 3);
 	EXPECT_EQ(s.size(), 4);
 	EXPECT_EQ(s[2], 'c');
@@ -390,7 +390,7 @@ TEST(Erase, EmbeddedNull) {
 }
 
 TEST(Erase, FullErase) {
-	xstd::string s("Clear me");
+	qx::string s("Clear me");
 	s.erase(s.begin(), s.end());
 	EXPECT_EQ(s.size(), 0);
 	EXPECT_TRUE(s.empty());
@@ -401,7 +401,7 @@ TEST(Erase, FullErase) {
 // operator[]
 // ----------------------------------------------------------------
 TEST(ElementAccess, ShortSSO) {
-	xstd::string s("Short");
+	qx::string s("Short");
 	EXPECT_EQ(s[0], 'S');
 	EXPECT_EQ(s[4], 't');
 	s[0] = 's';
@@ -410,7 +410,7 @@ TEST(ElementAccess, ShortSSO) {
 
 // TODO: Fix this failing test on Win64
 // TEST(ElementAccess, LongHeap) {
-// 	xstd::string s("This is a very long string for indexing.");
+// 	qx::string s("This is a very long string for indexing.");
 // 	EXPECT_EQ(s[0], 'T');
 // 	EXPECT_EQ(s[10], 'v');
 // 	s[10] = 'V';
@@ -419,7 +419,7 @@ TEST(ElementAccess, ShortSSO) {
 
 TEST(ElementAccess, EmbeddedNull) {
 	char data[] = {'\0', 'x', '\0', 'y'};
-	xstd::string s(data, data + 4);
+	qx::string s(data, data + 4);
 	EXPECT_EQ(s[0], '\0');
 	EXPECT_EQ(s[1], 'x');
 	EXPECT_EQ(s[2], '\0');
@@ -429,21 +429,21 @@ TEST(ElementAccess, EmbeddedNull) {
 // front and back
 // ----------------------------------------------------------------
 TEST(FrontAndBack, ShortSSO) {
-	xstd::string s("Hi");
+	qx::string s("Hi");
 	EXPECT_EQ(s.front(), 'H');
 	EXPECT_EQ(s.back(), 'i');
 }
 
 // TODO: Fix failing test on Win64
 // TEST(FrontAndBack, LongHeap) {
-// 	xstd::string s("Long strings need front/back too");
+// 	qx::string s("Long strings need front/back too");
 // 	EXPECT_EQ(s.front(), 'L');
 // 	EXPECT_EQ(s.back(), 'o');
 // }
 
 TEST(FrontAndBack, EmbeddedNull) {
 	char data[] = {'\0', 'a', '\0'};
-	xstd::string s(data, data + 3);
+	qx::string s(data, data + 3);
 	EXPECT_EQ(s.front(), '\0');
 	EXPECT_EQ(s.back(), '\0');
 }
@@ -452,7 +452,7 @@ TEST(FrontAndBack, EmbeddedNull) {
 // data()
 // ----------------------------------------------------------------
 TEST(DataFunction, ShortSSO) {
-	xstd::string s("SSO");
+	qx::string s("SSO");
 	const char *ptr = s.data();
 	EXPECT_EQ(ptr[0], 'S');
 	EXPECT_EQ(ptr[3], '\0');
@@ -460,7 +460,7 @@ TEST(DataFunction, ShortSSO) {
 
 // TODO: Fix failing tests on Win64
 //  TEST(DataFunction, LongHeap) {
-//  	xstd::string s("A long string to check pointer consistency");
+//  	qx::string s("A long string to check pointer consistency");
 //  	const char *ptr = s.data();
 //  	EXPECT_EQ(ptr[0], 'A');
 //  	EXPECT_NE(ptr, reinterpret_cast<const char *>(&s));
@@ -468,7 +468,7 @@ TEST(DataFunction, ShortSSO) {
 
 TEST(DataFunction, EmbeddedNull) {
 	char data[] = {'\0', 'A'};
-	xstd::string s(data, data + 2);
+	qx::string s(data, data + 2);
 	EXPECT_EQ(s.data()[0], '\0');
 	EXPECT_EQ(s.data()[1], 'A');
 }
@@ -477,19 +477,19 @@ TEST(DataFunction, EmbeddedNull) {
 // size()
 // ----------------------------------------------------------------
 TEST(SizeFunction, ZeroSize) {
-	xstd::string s("");
+	qx::string s("");
 	EXPECT_EQ(s.size(), 0);
 }
 
 TEST(SizeFunction, MaxSSOSize) {
-	xstd::string s("1234567890123456789012");
+	qx::string s("1234567890123456789012");
 	EXPECT_EQ(s.size(), 22);
 	EXPECT_EQ(s.capacity(), 22);
 }
 
 // Fix this failing test on Win64
 // TEST(SizeFunction, SSOToHeapTransition) {
-// 	xstd::string s("1234567890123456789012");
+// 	qx::string s("1234567890123456789012");
 // 	s.push_back('3');
 // 	EXPECT_EQ(s.size(), 23);
 // 	EXPECT_GE(s.capacity(), 24);
@@ -497,7 +497,7 @@ TEST(SizeFunction, MaxSSOSize) {
 
 TEST(SizeFunction, EmbeddedNull) {
 	char data[] = {'H', 'i', '\0', '!', '\0'};
-	xstd::string s(data, data + 5);
+	qx::string s(data, data + 5);
 	EXPECT_EQ(s.size(), 5);
 }
 
@@ -505,18 +505,18 @@ TEST(SizeFunction, EmbeddedNull) {
 // capacity()
 // ----------------------------------------------------------------
 TEST(CapacityFunction, SSOCapacity) {
-	xstd::string s("Short");
+	qx::string s("Short");
 	EXPECT_EQ(s.capacity(), 22);
 }
 
 TEST(CapacityFunction, LongCapacity) {
-	xstd::string s("This string is long enough to be on the heap.");
+	qx::string s("This string is long enough to be on the heap.");
 	EXPECT_GE(s.capacity(), s.size());
 }
 
 // TODO: Fix failing test on Win64
 //  TEST(CapacityFunction, GrowthOnPushBack) {
-//  	xstd::string s("12345678901234567890123");
+//  	qx::string s("12345678901234567890123");
 //  	size_t cap_before = s.capacity();
 //  	s.push_back('!');
 //  	EXPECT_GT(s.capacity(), cap_before);
@@ -526,24 +526,24 @@ TEST(CapacityFunction, LongCapacity) {
 // empty()
 // ----------------------------------------------------------------
 TEST(EmptyFunction, TrulyEmpty) {
-	xstd::string s;
+	qx::string s;
 	EXPECT_TRUE(s.empty());
 }
 
 TEST(EmptyFunction, NotEmptySSO) {
-	xstd::string s("a");
+	qx::string s("a");
 	EXPECT_FALSE(s.empty());
 }
 
 // TODO: Fix failing test on Win
 // TEST(EmptyFunction, NotEmptyLong) {
-// 	xstd::string s("This is a very long string");
+// 	qx::string s("This is a very long string");
 // 	EXPECT_FALSE(s.empty());
 // }
 
 TEST(EmptyFunction, SingleEmbeddedNull) {
 	char null_char = '\0';
-	xstd::string s(&null_char, &null_char + 1);
+	qx::string s(&null_char, &null_char + 1);
 	EXPECT_EQ(s.size(), 1);
 	EXPECT_FALSE(s.empty());
 }

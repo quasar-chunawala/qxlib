@@ -2,7 +2,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace xstd {
+namespace qx {
 
 	namespace tools {
 		namespace type_lists {
@@ -35,17 +35,17 @@ namespace xstd {
 
 	} // namespace tools
 
-} // namespace xstd
+} // namespace qx
 
 // -------------- tests ------------
-static_assert(xstd::tools::find_index_of_v<int, int, float, double> == 0);
-static_assert(xstd::tools::find_index_of_v<float, int, float, double> == 1);
-static_assert(xstd::tools::exists<double, int, float, std::string, double>);
-static_assert(!xstd::tools::exists<std::string, int, float>);
+static_assert(qx::tools::find_index_of_v<int, int, float, double> == 0);
+static_assert(qx::tools::find_index_of_v<float, int, float, double> == 1);
+static_assert(qx::tools::exists<double, int, float, std::string, double>);
+static_assert(!qx::tools::exists<std::string, int, float>);
 
 #include <cstdint>
 
-namespace xstd {
+namespace qx {
 
 	namespace tools {
 		namespace int_utils {
@@ -65,18 +65,18 @@ namespace xstd {
 
 	} // namespace tools
 
-} // namespace xstd
+} // namespace qx
 
 // -------------- tests ------------
 #ifndef _MSC_VER
-static_assert(std::is_same_v<uint8_t, xstd::tools::uint_atleast_t<100>>);
-static_assert(std::is_same_v<uint8_t, xstd::tools::uint_atleast_t<255>>);
-static_assert(std::is_same_v<uint16_t, xstd::tools::uint_atleast_t<256>>);
-static_assert(std::is_same_v<uint32_t, xstd::tools::uint_atleast_t<std::numeric_limits<uint32_t>::max()>>);
-static_assert(std::is_same_v<uint64_t, xstd::tools::uint_atleast_t<5'000'000'000>>);
+static_assert(std::is_same_v<uint8_t, qx::tools::uint_atleast_t<100>>);
+static_assert(std::is_same_v<uint8_t, qx::tools::uint_atleast_t<255>>);
+static_assert(std::is_same_v<uint16_t, qx::tools::uint_atleast_t<256>>);
+static_assert(std::is_same_v<uint32_t, qx::tools::uint_atleast_t<std::numeric_limits<uint32_t>::max()>>);
+static_assert(std::is_same_v<uint64_t, qx::tools::uint_atleast_t<5'000'000'000>>);
 #endif
 
-namespace xstd {
+namespace qx {
 	namespace tools {
 		// Recursive approach
 		namespace nth_element_type::v1 {
@@ -159,16 +159,16 @@ namespace xstd {
 
 	} // namespace tools
 
-} // namespace xstd
+} // namespace qx
 
 // -------------- tests ------------
-static_assert(std::is_same_v<xstd::tools::get_nth_type_t<0, char, short, int, long, float, double>, char>);
+static_assert(std::is_same_v<qx::tools::get_nth_type_t<0, char, short, int, long, float, double>, char>);
 
-static_assert(std::is_same_v<xstd::tools::get_nth_type_t<5, char, short, int, long, float, double>, double>);
+static_assert(std::is_same_v<qx::tools::get_nth_type_t<5, char, short, int, long, float, double>, double>);
 
 #include <vector>
 
-namespace xstd {
+namespace qx {
 	namespace tools {
 		namespace _instance_of {
 			template <template <typename...> typename Template, typename What>
@@ -184,16 +184,16 @@ namespace xstd {
 		template <typename T, template <typename...> typename Template>
 		concept instance_of = _instance_of::impl<Template, T>::value;
 	} // namespace tools
-} // namespace xstd
+} // namespace qx
 
 // -------------- tests ------------
-static_assert(xstd::tools::instance_of<std::vector<int>, std::vector>);
-static_assert(!xstd::tools::instance_of<int, std::vector>);
-static_assert(!xstd::tools::instance_of<std::vector<int> &, std::vector>);
+static_assert(qx::tools::instance_of<std::vector<int>, std::vector>);
+static_assert(!qx::tools::instance_of<int, std::vector>);
+static_assert(!qx::tools::instance_of<std::vector<int> &, std::vector>);
 
 #define TOOLS_FWD(...) static_cast<decltype(__VA_ARGS__) &&>(__VA_ARGS__)
 
-namespace xstd {
+namespace qx {
 	namespace tools {
 
 		template <typename First, typename... Rest> struct union_ {
@@ -221,9 +221,9 @@ namespace xstd {
 		};
 
 	} // namespace tools
-} // namespace xstd
+} // namespace qx
 
-namespace xstd {
+namespace qx {
 	namespace tools {
 		template <typename> struct union_size;
 
@@ -231,9 +231,9 @@ namespace xstd {
 
 		template <typename Union> constexpr size_t union_size_v = union_size<Union>::value;
 	} // namespace tools
-} // namespace xstd
+} // namespace qx
 
-namespace xstd {
+namespace qx {
 	namespace tools {
 		namespace v1 {
 			/**
@@ -286,9 +286,9 @@ namespace xstd {
 
 		using v2::get;
 	} // namespace tools
-} // namespace xstd
+} // namespace qx
 
-namespace xstd {
+namespace qx {
 	namespace tools {
 		template <size_t i, typename... Ts> constexpr void construct_at(union_<Ts...> &self, auto &&...args) {
 			// std::construct_at(<address>, <ctor args>...)
@@ -300,9 +300,9 @@ namespace xstd {
 			std::destroy_at(&get<i>(self));
 		}
 	} // namespace tools
-} // namespace xstd
+} // namespace qx
 
-namespace xstd {
+namespace qx {
 	namespace tools {
 		template <size_t I, typename T> struct indexed {
 			using type = T;
@@ -319,4 +319,4 @@ namespace xstd {
 		template <typename... Ts> using make_indexer = indexer<std::index_sequence_for<Ts...>, Ts...>;
 
 	} // namespace tools
-} // namespace xstd
+} // namespace qx

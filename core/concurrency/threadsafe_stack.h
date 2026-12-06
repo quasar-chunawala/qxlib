@@ -3,7 +3,7 @@
 #include <shared_mutex>
 #include <stack>
 
-namespace xstd {
+namespace qx {
 	template <typename T> class threadsafe_stack {
 	private:
 		std::stack<T> m_stack;
@@ -82,4 +82,4 @@ namespace xstd {
 			return lhs.m_stack == rhs.m_stack;
 		}
 	};
-} // namespace xstd
+} // namespace qx

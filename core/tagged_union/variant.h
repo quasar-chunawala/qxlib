@@ -5,7 +5,7 @@
 
 #include <core/tagged_union/utilities.h>
 
-namespace xstd {
+namespace qx {
 
 	template <typename... Ts> class variant;
 
@@ -165,4 +165,4 @@ namespace xstd {
 	template <typename T, typename... Ts> constexpr T &get(variant<Ts...> &v) {
 		return tools::get<tools::find_index_of_v<T, Ts...>>(v.m_data);
 	}
-} // namespace xstd
+} // namespace qx

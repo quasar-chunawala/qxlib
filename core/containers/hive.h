@@ -1,6 +1,6 @@
 #include <memory>
 #include <print>
 
-namespace xstd {
+namespace qx {
 	struct hive {};
-} // namespace xstd
+} // namespace qx

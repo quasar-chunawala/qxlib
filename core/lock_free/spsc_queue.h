@@ -4,7 +4,7 @@
 #include <optional>
 #include <type_traits>
 
-namespace xstd {
+namespace qx {
 
 	template <typename T>
 	concept Queueable = std::default_initializable<T> && std::move_constructible<T>;
@@ -62,4 +62,4 @@ namespace xstd {
 			return result;
 		}
 	};
-} // namespace xstd
+} // namespace qx

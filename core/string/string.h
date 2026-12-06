@@ -6,7 +6,7 @@
 #include <initializer_list>
 #include <iterator>
 
-namespace xstd {
+namespace qx {
 
 	struct string_long {
 		char *m_buffer_ptr; // 8 bytes
@@ -162,9 +162,9 @@ namespace xstd {
 		iterator erase(const_iterator first, const_iterator last);
 	};
 
-} // namespace xstd
+} // namespace qx
 
-namespace xstd {
+namespace qx {
 
 	// ============================================================
 	// SSO flag helpers
@@ -512,4 +512,4 @@ namespace xstd {
 		return buffer_ptr + offset;
 	}
 
-} // namespace xstd
+} // namespace qx

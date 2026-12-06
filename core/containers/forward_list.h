@@ -5,7 +5,7 @@
 #include <iterator>
 #include <utility>
 
-namespace xstd {
+namespace qx {
 	template <typename T> class forward_list {
 	public:
 		using value_type = T;
@@ -267,4 +267,4 @@ namespace xstd {
 			}
 		}
 	};
-} // namespace xstd
+} // namespace qx
