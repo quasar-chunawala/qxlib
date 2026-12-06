@@ -25,6 +25,8 @@ namespace qx {
 			return uninitialized_copy(std::make_move_iterator(first), std::make_move_iterator(last), out);
 		}
 
+		// Copy constructs the elements in the destination range out from elements in the
+		// source range [first,last). uninitialized_copy only supports non-overlapping ranges.
 		template <typename InputIter, typename OutputIter>
 		OutputIter uninitialized_copy(InputIter first, InputIter last, OutputIter out) {
 			auto old_out = out;
@@ -43,12 +45,13 @@ namespace qx {
 			return out;
 		}
 
-		template <typename InputIter, typename OutputIter>
+		template <std::input_iterator InputIter, std::forward_iterator OutputIter>
 		requires std::is_nothrow_move_constructible_v<std::iter_value_t<InputIter>>
-		OutputIter uninitialized_relocate(InputIter first, InputIter last, OutputIter out) {
-			for (auto it{first}; it != last; ++it) {
-				std::construct_at(out, std::move(*it));
-				std::destroy_at(std::addressof(*it));
+		void uninitialized_relocate(InputIter first, InputIter last, OutputIter out) {
+			while (first != last) {
+				std::construct_at(std::addressof(*out), std::move(*first));
+				std::destroy_at(std::addressof(*first));
+				++first;
 				++out;
 			}
 		}
@@ -169,11 +172,11 @@ namespace qx {
 				back_cap_ = nullptr;
 			}
 
-			constexpr friend void swap(SplitBuffer &lhs, SplitBuffer &rhs) {
+			constexpr friend void swap(SplitBuffer &lhs, SplitBuffer &rhs) noexcept {
 				lhs.swap(rhs);
 			}
 
-			constexpr void swap(SplitBuffer &other) {
+			constexpr void swap(SplitBuffer &other) noexcept {
 				using std::swap;
 				std::swap(front_cap_, other.front_cap_);
 				std::swap(begin_, other.begin_);
@@ -195,7 +198,7 @@ namespace qx {
 			constexpr SplitBuffer(size_type capacity, size_type start)
 			    : SplitBuffer() {
 				if (capacity > 0) {
-					std::byte *raw_mem = static_cast<std::byte *>(::operator new(sizeof(T) * capacity));
+					pointer raw_mem = static_cast<pointer>(::operator new(sizeof(T) * capacity));
 					front_cap_ = raw_mem;
 					begin_ = front_cap_ + start;
 					end_ = begin_;
@@ -349,12 +352,12 @@ namespace qx {
 				split_buffer_.swap(new_buf);
 			}
 
-			friend void swap(vector &lhs, vector &rhs) {
-				lhs.split_buffer_.swap(rhs.split_buffer_);
+			friend void swap(vector &lhs, vector &rhs) noexcept {
+				lhs.swap(rhs);
 			}
 
-			void swap(vector &other) {
-				std::swap(*this, other);
+			void swap(vector &other) noexcept {
+				split_buffer_.swap(other.split_buffer_);
 			}
 
 			constexpr vector &operator=(const vector &other) {
@@ -363,7 +366,7 @@ namespace qx {
 			}
 
 			constexpr vector(vector &&other) noexcept {
-				split_buffer_.swap(other);
+				split_buffer_.swap(other.split_buffer_);
 			}
 
 			constexpr vector &operator=(vector &&other) noexcept {
@@ -393,12 +396,18 @@ namespace qx {
 				return split_buffer_.empty();
 			}
 
-			constexpr void relocate_data() {
+			constexpr void grow_and_relocate() {
 				size_type old_capacity = capacity();
 				size_type new_capacity = std::max<size_type>(2 * old_capacity, 8);
 				SplitBuffer<T> new_buf(new_capacity, 0);
-				new_buf.move_to_end(std::move(split_buffer_));
-				new_buf.swap(split_buffer_);
+				auto out = new_buf.begin();
+				auto old_out = out;
+				auto guard = ExceptionGuard([&]() { std::destroy(new_buf.begin(), new_buf.end()); });
+				for (auto it{begin()}; it != end(); ++it) {
+					new_buf.construct_at_end(std::move_if_noexcept(*it));
+				}
+				guard.complete();
+				split_buffer_.swap(new_buf);
 			}
 
 			template <typename... Args>
@@ -414,10 +423,10 @@ namespace qx {
 							uninitialized_relocate(split_buffer_.begin(), split_buffer_.end(), new_begin);
 							split_buffer_.set_valid_range(new_begin, new_end);
 						} else {
-							relocate_data();
+							grow_and_relocate();
 						}
 					} else {
-						relocate_data();
+						grow_and_relocate();
 					}
 				}
 
