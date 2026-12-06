@@ -400,9 +400,7 @@ namespace qx {
 				size_type old_capacity = capacity();
 				size_type new_capacity = std::max<size_type>(2 * old_capacity, 8);
 				SplitBuffer<T> new_buf(new_capacity, 0);
-				auto out = new_buf.begin();
-				auto old_out = out;
-				auto guard = ExceptionGuard([&]() { std::destroy(new_buf.begin(), new_buf.end()); });
+				auto guard = ExceptionGuard([&]() { new_buf.destroy_split_buffer(); });
 				for (auto it{begin()}; it != end(); ++it) {
 					new_buf.construct_at_end(std::move_if_noexcept(*it));
 				}
