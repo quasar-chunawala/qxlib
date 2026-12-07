@@ -18,12 +18,6 @@
 
 namespace qx {
 	namespace experimental {
-		template <typename InputIter, typename OutputIter>
-		OutputIter uninitialized_move_if_no_except(InputIter first, InputIter last, OutputIter out) noexcept(
-		    std::is_nothrow_move_constructible_v<std::iter_value_t<InputIter>> ||
-		    std::is_nothrow_copy_constructible_v<std::iter_value_t<InputIter>>) {
-			return uninitialized_copy(std::make_move_iterator(first), std::make_move_iterator(last), out);
-		}
 
 		// Copy constructs the elements in the destination range out from elements in the
 		// source range [first,last). uninitialized_copy only supports non-overlapping ranges.
@@ -43,6 +37,13 @@ namespace qx {
 			}
 			guard.complete();
 			return out;
+		}
+
+		template <typename InputIter, typename OutputIter>
+		OutputIter uninitialized_move_if_no_except(InputIter first, InputIter last, OutputIter out) noexcept(
+		    std::is_nothrow_move_constructible_v<std::iter_value_t<InputIter>> ||
+		    std::is_nothrow_copy_constructible_v<std::iter_value_t<InputIter>>) {
+			return uninitialized_copy(std::make_move_iterator(first), std::make_move_iterator(last), out);
 		}
 
 		// uninitialized_relocate relocates the objects in [first,last). Relocation means that
