@@ -53,7 +53,6 @@ namespace qx {
 	// uninitialized_relocate relocates the objects in [first,last). Relocation means that
 	// the objects in [first,last) are placed into out, as if by move-construct and destroy
 	// Precondition: out doesn't contain any objects and [first,last) contains objects.
-	// Postcondition: out contains the objects from [first,last) and [first,last) doesn't contain
 	// objects.
 	template <std::input_iterator InputIter, std::forward_iterator OutputIter>
 	void uninitialized_relocate(InputIter first, InputIter last, OutputIter out) {
@@ -71,7 +70,7 @@ namespace qx {
 		auto it{first};
 		auto guard = ExceptionGuard([&]() { std::destroy(first, it); });
 		for (; it != last; ++it) {
-			std::construct_at(std::addressof(*it), std::iter_value_t<ForwardIterator>());
+			std::construct_at(std::addressof(*it));
 		}
 		guard.complete();
 	}
