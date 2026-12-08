@@ -191,10 +191,7 @@ namespace qx {
 				std::swap(back_cap_, other.back_cap_);
 			}
 
-			/**
-			 * @brief Default constructor
-			 *
-			 */
+			// Default constructor
 			constexpr SplitBuffer()
 			    : front_cap_{nullptr},
 			      begin_{nullptr},
@@ -217,14 +214,7 @@ namespace qx {
 			constexpr SplitBuffer(SplitBuffer &&) = delete;
 			constexpr SplitBuffer &operator=(SplitBuffer &&) = delete;
 
-			/**
-			 * @brief Construct a T element in place at end() from a pack of arguments
-			 *
-			 * @details
-			 * @tparam Args
-			 * @param args
-			 * @return requires constexpr
-			 */
+			// Construct a T element in place at end() from a pack of arguments
 			template <typename... Args>
 			requires std::is_constructible_v<T, Args...>
 			constexpr void construct_at_end(Args &&...args) {
@@ -305,7 +295,8 @@ namespace qx {
 		public:
 			constexpr vector() = default;
 			constexpr vector(size_type n)
-			    : split_buffer_(n, 0) {
+			requires std::is_default_constructible_v<value_type>
+			    : vector(n, value_type()) {
 			}
 
 			pointer begin() {
@@ -453,6 +444,7 @@ namespace qx {
 				} else {
 					emplace_back_slow_path(std::forward<Args>(args)...);
 				}
+				return *(end() - 1);
 			}
 
 		private:
@@ -461,8 +453,9 @@ namespace qx {
 			template <typename InputIterator>
 			constexpr void initialize_with_size(InputIterator first, size_type n) {
 				SplitBuffer<T> new_buf(n, 0);
-				for (auto it{first}; it != first + n; ++it) {
-					new_buf.construct_at_end(std::move(*it));
+				auto iter{first};
+				for (size_t i{0uz}; i < n; ++iter, ++i) {
+					new_buf.construct_at_end(*iter);
 				}
 				split_buffer_.swap(new_buf);
 			}
