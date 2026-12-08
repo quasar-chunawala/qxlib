@@ -1,6 +1,7 @@
 #ifndef SPLIT_BUFFER_H
 #define SPLIT_BUFFER_H
 
+#include <algorithm>
 #include <concepts>
 #include <cstddef>
 #include <cstring>
@@ -8,6 +9,7 @@
 #include <memory>
 #include <print>
 #include <ranges>
+#include <stdexcept>
 #include <type_traits>
 #include <utility>
 
@@ -32,7 +34,7 @@ namespace qx {
 			});
 
 			for (auto it{first}; it != last; ++it) {
-				std::construct_at(out, *it);
+				std::construct_at(std::addressof(*out), *it);
 				++out;
 			}
 			guard.complete();
@@ -40,10 +42,14 @@ namespace qx {
 		}
 
 		template <typename InputIter, typename OutputIter>
-		OutputIter uninitialized_move_if_no_except(InputIter first, InputIter last, OutputIter out) noexcept(
-		    std::is_nothrow_move_constructible_v<std::iter_value_t<InputIter>> ||
-		    std::is_nothrow_copy_constructible_v<std::iter_value_t<InputIter>>) {
-			return uninitialized_copy(std::make_move_iterator(first), std::make_move_iterator(last), out);
+		OutputIter uninitialized_move_if_no_except(InputIter first, InputIter last, OutputIter out) {
+			if constexpr (!std::is_nothrow_move_constructible_v<std::iter_value_t<InputIter>> &&
+			              std::is_copy_constructible_v<std::iter_value_t<InputIter>>) {
+				return qx::experimental::uninitialized_copy(first, last, out);
+			} else {
+				return qx::experimental::uninitialized_copy(
+				    std::make_move_iterator(first), std::make_move_iterator(last), out);
+			}
 		}
 
 		// uninitialized_relocate relocates the objects in [first,last). Relocation means that
@@ -63,26 +69,21 @@ namespace qx {
 			std::destroy(first, last);
 		}
 
-		/**
-		 * @brief A SplitBuffer is a contiguous array data structure. It may hold spare capacity at both ends of the
-		 * sequence. This allow a SplitBuffer to grow both the front and the back without relocating its contents until
-		 * it runs out of room.
-		 *
-		 * The sequence is stored as a contigous chunk of memory delimited by the following pointers (`o` denotes the
-		 * uninitialized memory and `x` denotes a valid object.)
-		 *
-		 *     |oooooooooooooooooooxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxoooooooooooooooooooooooo|
-		 *      ^                  ^                                    ^                       ^
-		 *    front_cap_        begin_                                 end_                 back_cap_
-		 *
-		 *
-		 * The range [front_cap, begin) contains the uninitialized memory. It is referred to as the front spare
-		 capacity.
-		 * The range [begin, end) contains the valid objects. It is referred to as the valid range.
-		 * The range [end, back_cap) contains uninitialized memory. It is referred to as the back spare capacity.
-
-		 * @tparam T
-		 */
+		// A SplitBuffer is a contiguous array data structure. It may hold spare capacity at both ends of the
+		// sequence. This allows a SplitBuffer to grow both the front and the back without relocating its contents
+		// until it runs out of room.
+		//
+		// The sequence is stored as a contiguous chunk of memory delimited by the following pointers (`o` denotes
+		// the uninitialized memory and `x` denotes a valid object.)
+		//
+		//     |oooooooooooooooooooxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxoooooooooooooooooooooooo|
+		//      ^                  ^                                    ^                       ^
+		//    front_cap_        begin_                                 end_                 back_cap_
+		//
+		// The range [front_cap, begin) contains the uninitialized memory. It is referred to as the front spare
+		// capacity.
+		// The range [begin, end) contains the valid objects. It is referred to as the valid range.
+		// The range [end, back_cap) contains uninitialized memory. It is referred to as the back spare capacity.
 		template <typename T>
 		struct SplitBuffer {
 			using value_type = T;
@@ -233,7 +234,7 @@ namespace qx {
 			}
 
 			constexpr void copy_to_end(const SplitBuffer &other) {
-				auto const new_end = uninitialized_copy(other.begin(), other.end(), end());
+				auto const new_end = qx::experimental::uninitialized_copy(other.begin(), other.end(), end());
 				end_ = new_end;
 			}
 
@@ -294,7 +295,7 @@ namespace qx {
 
 		public:
 			constexpr vector() = default;
-			constexpr vector(size_type n)
+			explicit constexpr vector(size_type n)
 			requires std::is_default_constructible_v<value_type>
 			    : vector(n, value_type()) {
 			}
@@ -334,16 +335,6 @@ namespace qx {
 				initialize_with_sentinel(first, last);
 			}
 
-			template <typename Range>
-			constexpr vector(std::from_range_t, Range &&rng)
-			    : vector{} {
-				if constexpr (std::ranges::forward_range<Range> || std::ranges::sized_range<Range>) {
-					initialize_with_size(std::begin(rng), std::distance(std::begin(rng), std::end(rng)));
-				} else {
-					initialize_with_sentinel(std::begin(rng), std::end(rng));
-				}
-			}
-
 			constexpr vector(const vector &other) {
 				SplitBuffer<T> new_buf(other.capacity(), other.split_buffer_.front_spare());
 				new_buf.copy_to_end(other.split_buffer_);
@@ -378,10 +369,6 @@ namespace qx {
 				split_buffer_.clear();
 			}
 
-			constexpr void reset() {
-				split_buffer_.reset();
-			}
-
 			[[nodiscard]] constexpr size_type size() const {
 				return split_buffer_.size();
 			}
@@ -392,45 +379,6 @@ namespace qx {
 
 			[[nodiscard]] constexpr bool empty() const {
 				return split_buffer_.empty();
-			}
-
-			template <typename... Args>
-			constexpr void grow_and_relocate(Args &&...args) {
-				size_type old_capacity = capacity();
-				size_type new_capacity = std::max<size_type>(2 * old_capacity, 8);
-				SplitBuffer<T> new_buf(new_capacity, size());
-				new_buf.construct_at_end(std::forward<Args>(args)...);
-				auto new_begin = new_buf.begin() - std::distance(begin(), end());
-				uninitialized_relocate(begin(), end(), new_begin);
-				new_buf.set_data(new_begin);
-				split_buffer_.set_sentinel(split_buffer_.begin());
-				split_buffer_.swap(new_buf);
-			}
-
-			template <typename... Args>
-			constexpr void emplace_back_assume_capacity(Args &&...args) {
-				if (split_buffer_.back_spare() == 0) {
-					if constexpr (std::is_nothrow_move_constructible_v<value_type>) {
-						value_type val_copy = value_type(args...);
-						size_type d = split_buffer_.front_spare();
-						d = (d + 1) / 2;
-						for (auto it{begin()}; it != end(); ++it) {
-							std::construct_at(std::addressof(*it) - d, std::move(*it));
-							std::destroy_at(std::addressof(*it));
-						}
-						split_buffer_.set_valid_range(begin() - d, begin() - d + size());
-						split_buffer_.construct_at_end(val_copy);
-					} else {
-						grow_and_relocate(std::forward<Args>(args)...);
-					}
-				} else {
-					split_buffer_.construct_at_end(std::forward<Args>(args)...);
-				}
-			}
-
-			template <typename... Args>
-			constexpr void emplace_back_slow_path(Args &&...args) {
-				grow_and_relocate(std::forward<Args>(args)...);
 			}
 
 			// Appends a new element to the end of the container. The element is constructed in-place.
@@ -445,6 +393,56 @@ namespace qx {
 					emplace_back_slow_path(std::forward<Args>(args)...);
 				}
 				return *(end() - 1);
+			}
+
+			constexpr void push_back(const_reference value) {
+				emplace_back(value);
+			}
+
+			constexpr void push_back(value_type &&value) {
+				emplace_back(std::move(value));
+			}
+
+			constexpr reference front() {
+				return *begin();
+			}
+
+			constexpr const_reference front() const {
+				return *begin();
+			}
+
+			constexpr reference back() {
+				return *begin();
+			}
+
+			constexpr const_reference back() const {
+				return *begin();
+			}
+
+			constexpr reference operator[](size_type index) {
+				return *(begin() + index);
+			}
+
+			constexpr const_reference operator[](size_type index) const {
+				return *(begin() + index);
+			}
+
+			constexpr reference at(size_type index) {
+				if (index >= size()) {
+					throw std::out_of_range(
+					    "The request element is not within the range of the container, out-of-bounds access.");
+				}
+
+				return *(begin() + index);
+			}
+
+			constexpr const_reference at(size_type index) const {
+				if (index >= size()) {
+					throw std::out_of_range(
+					    "The request element is not within the range of the container, out-of-bounds access.");
+				}
+
+				return *(begin() + index);
 			}
 
 		private:
@@ -465,6 +463,50 @@ namespace qx {
 				for (; first != last; ++first) {
 					emplace_back(*first);
 				}
+			}
+
+			// Precondition: The vector must not have a memory allocation.
+			constexpr void reset() {
+				split_buffer_.reset();
+			}
+
+			template <typename... Args>
+			constexpr void grow_and_relocate(Args &&...args) {
+				size_type old_capacity = capacity();
+				size_type new_capacity = std::max<size_type>(2 * old_capacity, 8);
+				SplitBuffer<T> new_buf(new_capacity, size());
+				new_buf.construct_at_end(std::forward<Args>(args)...);
+				auto new_begin = new_buf.begin() - std::distance(begin(), end());
+				uninitialized_relocate(begin(), end(), new_begin);
+				new_buf.set_data(new_begin);
+				split_buffer_.set_sentinel(split_buffer_.begin());
+				split_buffer_.swap(new_buf);
+			}
+
+			template <typename... Args>
+			constexpr void emplace_back_assume_capacity(Args &&...args) {
+				if (split_buffer_.back_spare() == 0) {
+					if constexpr (std::is_nothrow_move_constructible_v<value_type>) {
+						value_type val_copy = value_type(std::forward<Args>(args)...);
+						size_type d = split_buffer_.front_spare();
+						d = (d + 1) / 2;
+						for (auto it{begin()}; it != end(); ++it) {
+							std::construct_at(std::addressof(*it) - d, std::move(*it));
+							std::destroy_at(std::addressof(*it));
+						}
+						split_buffer_.set_valid_range(begin() - d, begin() - d + size());
+						split_buffer_.construct_at_end(std::move(val_copy));
+					} else {
+						grow_and_relocate(std::forward<Args>(args)...);
+					}
+				} else {
+					split_buffer_.construct_at_end(std::forward<Args>(args)...);
+				}
+			}
+
+			template <typename... Args>
+			constexpr void emplace_back_slow_path(Args &&...args) {
+				grow_and_relocate(std::forward<Args>(args)...);
 			}
 		};
 	} // namespace experimental
