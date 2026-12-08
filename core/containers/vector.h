@@ -64,7 +64,16 @@ namespace qx {
 			++out;
 		}
 		guard.complete();
-		std::destroy(first, last);
+	}
+
+	template <std::forward_iterator ForwardIterator>
+	void uninitialized_default_construct(ForwardIterator first, ForwardIterator last) {
+		auto it{first};
+		auto guard = ExceptionGuard([&]() { std::destroy(first, it); });
+		for (; it != last; ++it) {
+			std::construct_at(std::addressof(*it), std::iter_value_t<ForwardIterator>());
+		}
+		guard.complete();
 	}
 
 	// A SplitBuffer is a contiguous array data structure. It may hold spare capacity at both ends of the
@@ -454,8 +463,36 @@ namespace qx {
 				auto old_begin = split_buffer_.begin();
 				uninitialized_relocate(split_buffer_.begin(), split_buffer_.end(), new_buf.end());
 				new_buf.set_sentinel(num_elements);
-				split_buffer_.set_valid_range(old_begin, old_begin);
 				split_buffer_.swap(new_buf);
+			}
+		}
+
+		constexpr void resize(size_type new_size) {
+			static_assert(std::is_default_constructible_v<value_type>);
+			if (new_size == size()) {
+				return;
+			}
+
+			auto old_size = size();
+
+			if (new_size < size()) {
+				const size_type num_elements_to_destroy = old_size - new_size;
+				for (auto i{0uz}; i < num_elements_to_destroy; ++i) {
+					split_buffer_.destruct_at_end();
+				}
+			} else {
+
+				if (new_size > size() + split_buffer_.back_spare()) {
+					SplitBuffer<T> new_buf(std::max(2 * capacity(), new_size), 0);
+					qx::uninitialized_relocate(split_buffer_.begin(), split_buffer_.end(), new_buf.end());
+					new_buf.set_sentinel(old_size);
+					qx::uninitialized_default_construct(new_buf.begin() + old_size, new_buf.begin() + new_size);
+					new_buf.set_sentinel(new_size);
+					split_buffer_.swap(new_buf);
+				} else {
+					qx::uninitialized_default_construct(begin() + old_size, begin() + new_size);
+					split_buffer_.set_sentinel(new_size);
+				}
 			}
 		}
 
@@ -493,7 +530,6 @@ namespace qx {
 			auto new_begin = new_buf.begin() - std::distance(begin(), end());
 			uninitialized_relocate(begin(), end(), new_begin);
 			new_buf.set_data(new_begin);
-			split_buffer_.set_sentinel(split_buffer_.begin());
 			split_buffer_.swap(new_buf);
 		}
 
