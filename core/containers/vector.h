@@ -1,362 +1,528 @@
+#ifndef VECTOR_H
+#define VECTOR_H
+
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
-#include <initializer_list>
+#include <cstring>
+#include <iterator>
 #include <memory>
+#include <print>
+#include <ranges>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
 
+#include <core/utilities/contract_assert.h>
+#include <core/utilities/exception_guard.h>
+
+// Godbolt: https://compiler-explorer.com/z/vjKh4WP1E
+
 namespace qx {
 
-	template <typename T> class vector {
+	// Copy constructs the elements in the destination range out from elements in the
+	// source range [first,last). uninitialized_copy only supports non-overlapping ranges.
+	template <typename InputIter, typename OutputIter>
+	OutputIter uninitialized_copy(InputIter first, InputIter last, OutputIter out) {
+		auto old_out = out;
+		auto guard = ExceptionGuard([&]() {
+			for (auto it{out}; it > old_out; --it) {
+				out--;
+				std::destroy_at(out);
+			}
+		});
+
+		for (auto it{first}; it != last; ++it) {
+			std::construct_at(std::addressof(*out), *it);
+			++out;
+		}
+		guard.complete();
+		return out;
+	}
+
+	template <typename InputIter, typename OutputIter>
+	OutputIter uninitialized_move_if_no_except(InputIter first, InputIter last, OutputIter out) {
+		if constexpr (!std::is_nothrow_move_constructible_v<std::iter_value_t<InputIter>> &&
+		              std::is_copy_constructible_v<std::iter_value_t<InputIter>>) {
+			return qx::uninitialized_copy(first, last, out);
+		} else {
+			return qx::uninitialized_copy(std::make_move_iterator(first), std::make_move_iterator(last), out);
+		}
+	}
+
+	// uninitialized_relocate relocates the objects in [first,last). Relocation means that
+	// the objects in [first,last) are placed into out, as if by move-construct and destroy
+	// Precondition: out doesn't contain any objects and [first,last) contains objects.
+	// Postcondition: out contains the objects from [first,last) and [first,last) doesn't contain
+	// objects.
+	template <std::input_iterator InputIter, std::forward_iterator OutputIter>
+	void uninitialized_relocate(InputIter first, InputIter last, OutputIter out) {
+		auto old_out = out;
+		auto guard = ExceptionGuard([&]() { std::destroy(old_out, out); });
+		for (auto it{first}; it != last; ++it) {
+			std::construct_at(std::addressof(*out), std::move_if_noexcept(*it));
+			++out;
+		}
+		guard.complete();
+		std::destroy(first, last);
+	}
+
+	// A SplitBuffer is a contiguous array data structure. It may hold spare capacity at both ends of the
+	// sequence. This allows a SplitBuffer to grow both the front and the back without relocating its contents
+	// until it runs out of room.
+	//
+	// The sequence is stored as a contiguous chunk of memory delimited by the following pointers (`o` denotes
+	// the uninitialized memory and `x` denotes a valid object.)
+	//
+	//     |oooooooooooooooooooxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxoooooooooooooooooooooooo|
+	//      ^                  ^                                    ^                       ^
+	//    front_cap_        begin_                                 end_                 back_cap_
+	//
+	// The range [front_cap, begin) contains the uninitialized memory. It is referred to as the front spare
+	// capacity.
+	// The range [begin, end) contains the valid objects. It is referred to as the valid range.
+	// The range [end, back_cap) contains uninitialized memory. It is referred to as the back spare capacity.
+	template <typename T>
+	struct SplitBuffer {
 		using value_type = T;
-		using size_type = std::size_t;
-		using pointer = T *;
-		using const_pointer = const T *;
 		using reference = T &;
 		using const_reference = const T &;
+		using size_type = std::size_t;
+		using difference_type = std::ptrdiff_t;
+		using pointer = T *;
+		using const_pointer = const T *;
 		using iterator = pointer;
 		using const_iterator = const_pointer;
 
+		[[nodiscard]] constexpr pointer front_cap() {
+			return front_cap_;
+		}
+
+		[[nodiscard]] constexpr const_pointer front_cap() const {
+			return front_cap_;
+		}
+
+		[[nodiscard]] constexpr pointer back_cap() {
+			return back_cap_;
+		}
+
+		[[nodiscard]] constexpr const_pointer back_cap() const {
+			return back_cap_;
+		}
+
+		[[nodiscard]] constexpr size_type front_spare() const {
+			return std::distance(front_cap_, begin_);
+		}
+
+		[[nodiscard]] constexpr size_type back_spare() const {
+			return std::distance(end_, back_cap_);
+		}
+
+		[[nodiscard]] constexpr pointer begin() {
+			return begin_;
+		}
+
+		[[nodiscard]] constexpr const_pointer begin() const {
+			return begin_;
+		}
+
+		[[nodiscard]] constexpr pointer end() {
+			return end_;
+		}
+
+		[[nodiscard]] constexpr const_pointer end() const {
+			return end_;
+		}
+
+		[[nodiscard]] constexpr size_type size() const {
+			return std::distance(begin_, end_);
+		}
+
+		[[nodiscard]] constexpr bool empty() const {
+			return size() == 0;
+		}
+
+		[[nodiscard]] constexpr size_type capacity() const {
+			if (front_cap_ == nullptr) {
+				return 0;
+			}
+			return std::distance(front_cap_, back_cap_);
+		}
+
+		constexpr void set_data(pointer new_begin) {
+			begin_ = new_begin;
+		}
+
+		constexpr void set_valid_range(pointer begin, pointer end) {
+			begin_ = begin;
+			end_ = end;
+		}
+
+		constexpr void set_valid_range(pointer begin, size_type size) {
+			begin_ = begin;
+			end_ = begin_ + size;
+		}
+
+		constexpr void set_sentinel(pointer end) {
+			end_ = end;
+		}
+
+		constexpr void set_sentinel(size_type size) {
+			end_ = begin_ + size;
+		}
+
+		constexpr void reset() {
+			front_cap_ = nullptr;
+			begin_ = nullptr;
+			end_ = nullptr;
+			back_cap_ = nullptr;
+		}
+
+		constexpr friend void swap(SplitBuffer &lhs, SplitBuffer &rhs) noexcept {
+			lhs.swap(rhs);
+		}
+
+		constexpr void swap(SplitBuffer &other) noexcept {
+			using std::swap;
+			std::swap(front_cap_, other.front_cap_);
+			std::swap(begin_, other.begin_);
+			std::swap(end_, other.end_);
+			std::swap(back_cap_, other.back_cap_);
+		}
+
+		// Default constructor
+		constexpr SplitBuffer()
+		    : front_cap_{nullptr},
+		      begin_{nullptr},
+		      end_{nullptr},
+		      back_cap_{nullptr} {
+		}
+
+		constexpr SplitBuffer(size_type capacity, size_type start)
+		    : SplitBuffer() {
+			if (capacity > 0) {
+				pointer raw_mem = static_cast<pointer>(::operator new(sizeof(T) * capacity));
+				front_cap_ = raw_mem;
+				begin_ = front_cap_ + start;
+				end_ = begin_;
+				back_cap_ = front_cap_ + capacity;
+			}
+		}
+
+		constexpr SplitBuffer(const SplitBuffer &) = delete;
+		constexpr SplitBuffer(SplitBuffer &&) = delete;
+		constexpr SplitBuffer &operator=(SplitBuffer &&) = delete;
+
+		// Construct a T element in place at end() from a pack of arguments
+		template <typename... Args>
+		requires std::is_constructible_v<T, Args...>
+		constexpr void construct_at_end(Args &&...args) {
+			std::construct_at(end(), std::forward<Args>(args)...);
+			++end_;
+		}
+
+		constexpr void destruct_at_end() {
+			end_--;
+			std::destroy_at(end_);
+		}
+
+		constexpr void destruct_at_begin() {
+			std::destroy_at(begin_);
+			++begin_;
+		}
+
+		constexpr void copy_to_end(const SplitBuffer &other) {
+			auto const new_end = qx::uninitialized_copy(other.begin(), other.end(), end());
+			end_ = new_end;
+		}
+
+		constexpr void move_to_end(SplitBuffer &&other) {
+			auto const new_end = uninitialized_move_if_no_except(other.begin(), other.end(), end());
+			end_ = new_end;
+		}
+
+		constexpr void move_to_begin(SplitBuffer &&other) {
+			auto const new_begin = begin_ - other.size();
+			uninitialized_move_if_no_except(other.begin(), other.end(), new_begin);
+			begin_ = new_begin;
+		}
+
+		constexpr void clear() {
+			for (auto it{end()}; it != begin(); --it) {
+				destruct_at_end();
+			}
+		}
+
+		constexpr void deallocate_storage() {
+			operator delete(front_cap_);
+			reset();
+		}
+
+		constexpr void destroy_split_buffer() {
+			if (!empty()) {
+				clear();
+			}
+
+			if (capacity() > 0) {
+				deallocate_storage();
+			}
+		}
+
+		constexpr ~SplitBuffer() {
+			destroy_split_buffer();
+		}
+
 	private:
-		pointer m_data{nullptr};
-		size_type m_size{0};
-		size_type m_capacity{0};
-		constexpr static unsigned short growth_factor{2};
+		pointer front_cap_;
+		pointer begin_;
+		pointer end_;
+		pointer back_cap_;
+	};
 
-		struct raw_deleter {
-			// only frees the memory, doesn't destroy objects
-			void operator()(T *ptr) noexcept { operator delete(ptr, std::align_val_t(alignof(value_type))); }
-		};
-
-		using raw_ptr = std::unique_ptr<T, raw_deleter>;
-		struct init_capacity_tag {
-			size_type cap;
-		};
-
-		// If an exception happens after this has been called,
-		// the destructor will run and deallocate the memory.
-		explicit vector(init_capacity_tag cap) : m_data{allocate_helper(cap.cap).release()}, m_capacity{cap.cap} {}
-
-		template <typename U> void push_back_slow_path(U &&value) {
-			// allocate more memory
-			size_type new_capacity = capacity() ? growth_factor * capacity() : 1;
-			size_type offset = size();
-			size_type new_size = m_size + 1;
-			auto mem = allocate_helper(new_capacity);
-			std::construct_at(mem.get() + m_size, std::forward<U>(value));
-
-			try {
-				copy_old_storage_to_new(m_data, m_size, mem.get());
-			} catch (std::exception &ex) {
-				std::destroy_at(mem.get() + m_size);
-			}
-
-			pointer ptr_new = mem.release();
-			mem.reset(m_data);
-			m_data = ptr_new;
-			++m_size;
-			m_capacity = new_capacity;
-		}
-
-		template <typename U> void push_back_fast_path(U &&value) {
-			std::construct_at(m_data + m_size, std::forward<U>(value));
-			++m_size;
-		}
-
-		raw_ptr allocate_helper(size_type new_capacity) {
-			auto ptr = operator new(sizeof(value_type) * new_capacity, std::align_val_t(alignof(value_type)));
-			return raw_ptr(static_cast<pointer>(ptr));
-		}
-
-		// Copies elements from old storage to new
-		// If T's copy/move ctor throws, the objects already constructed
-		// are destroyed and the exception is propagated to the caller.
-		void copy_old_storage_to_new(pointer source_first, size_t num_elements, pointer destination_first) {
-			if constexpr (std::is_nothrow_move_constructible_v<T>) {
-				std::uninitialized_move(source_first, source_first + num_elements, destination_first);
-			} else {
-				std::uninitialized_copy(source_first, source_first + num_elements, destination_first);
-			}
-		}
-
-		template <typename... Args> reference emplace_back_slow_path(Args &&...args) {
-			// allocate more memory
-			size_type offset = size();
-			size_type new_size = m_size + 1;
-			size_type new_capacity = capacity() ? growth_factor * capacity() : 1;
-			auto mem = allocate_helper(new_capacity);
-
-			std::construct_at(mem.get() + m_size, std::forward<Args>(args)...);
-			try {
-				copy_old_storage_to_new(m_data, m_size, mem.get());
-			} catch (std::exception &ex) {
-				std::destroy_at(mem.get() + m_size);
-			}
-
-			pointer ptr_new = mem.release();
-			mem.reset(m_data);
-			m_data = ptr_new;
-			++m_size;
-			m_capacity = new_capacity;
-			return back();
-		}
-
-		template <typename... Args> reference emplace_back_fast_path(Args &&...args) {
-			std::construct_at(m_data + m_size, std::forward<Args>(args)...);
-			++m_size;
-			return back();
-		}
-		bool is_full() { return size() == capacity(); }
+	template <typename T>
+	struct vector {
+		using value_type = T;
+		using reference = T &;
+		using const_reference = const T &;
+		using size_type = std::size_t;
+		using difference_type = std::ptrdiff_t;
+		using pointer = T *;
+		using const_pointer = const T *;
+		using iterator = pointer;
+		using const_iterator = const_pointer;
 
 	public:
-		iterator begin() { return m_data; }
-		const_iterator begin() const { return m_data; }
-		iterator end() { return begin() + m_size; }
-		const_iterator end() const { return begin() + m_size; }
-
-		size_type size() const { return m_size; }
-		size_type capacity() const { return m_capacity; }
-
-		vector() noexcept {}
-
-		vector(size_t n, const T &initial_value) : vector(init_capacity_tag(n)) {
-			std::uninitialized_fill_n(m_data, n, initial_value);
-			m_size = n;
+		constexpr vector() = default;
+		explicit constexpr vector(size_type n)
+		requires std::is_default_constructible_v<value_type>
+		    : vector(n, value_type()) {
 		}
 
-		// Constructs a vector with count default-inserted
-		// objects of T. No copies are made.
-		explicit vector(size_t n) : vector(init_capacity_tag(n)) {
-			std::uninitialized_default_construct(m_data, m_data + n);
-			m_size = n;
+		pointer begin() {
+			return split_buffer_.begin();
 		}
 
-		vector(std::initializer_list<T> list) : vector(init_capacity_tag(list.size())) {
-			std::uninitialized_copy(list.begin(), list.end(), m_data);
-			m_size = list.size();
+		const_pointer begin() const {
+			return split_buffer_.begin();
 		}
 
-		vector(const_iterator first, const_iterator last) : vector(init_capacity_tag(std::distance(first, last))) {
-			if constexpr (std::is_nothrow_move_constructible_v<T>) {
-				std::uninitialized_move(first, last, m_data);
-			} else {
-				std::uninitialized_copy(first, last, m_data);
+		pointer end() {
+			return split_buffer_.end();
+		}
+
+		const_pointer end() const {
+			return split_buffer_.end();
+		}
+
+		constexpr vector(size_type n, const_reference value)
+		    : split_buffer_(n, 0) {
+			for (auto i{0uz}; i < n; ++i) {
+				split_buffer_.construct_at_end(value);
 			}
-			m_size = std::distance(first, last);
 		}
 
-		vector(const vector &other) : vector(init_capacity_tag(other.capacity())) {
-			// Perform a deep-copy of all the Ts
-			std::uninitialized_copy(other.m_data, other.m_data + other.m_size, m_data);
-			m_size = other.size();
+		template <std::forward_iterator ForwardIterator>
+		constexpr vector(ForwardIterator first, ForwardIterator last)
+		    : vector{} {
+			initialize_with_size(first, std::distance(first, last));
 		}
 
-		vector(vector &&other) noexcept
-		    : m_data{std::exchange(other.m_data, nullptr)}, m_size{std::exchange(other.m_size, 0)},
-		      m_capacity{std::exchange(other.m_capacity, 0)} {}
+		template <std::input_iterator InputIterator>
+		constexpr vector(InputIterator first, InputIterator last)
+		    : vector{} {
+			initialize_with_sentinel(first, last);
+		}
+
+		constexpr vector(const vector &other) {
+			SplitBuffer<T> new_buf(other.capacity(), other.split_buffer_.front_spare());
+			new_buf.copy_to_end(other.split_buffer_);
+			split_buffer_.swap(new_buf);
+		}
+
+		friend void swap(vector &lhs, vector &rhs) noexcept {
+			lhs.swap(rhs);
+		}
 
 		void swap(vector &other) noexcept {
-			std::swap(this->m_data, other.m_data);
-			std::swap(this->m_size, other.m_size);
-			std::swap(this->m_capacity, other.m_capacity);
+			split_buffer_.swap(other.split_buffer_);
 		}
 
-		vector &operator=(const vector &other) {
+		constexpr vector &operator=(const vector &other) {
 			vector(other).swap(*this);
 			return *this;
 		}
 
-		vector &operator=(vector &&other) {
+		constexpr vector(vector &&other) noexcept {
+			split_buffer_.swap(other.split_buffer_);
+		}
+
+		constexpr vector &operator=(vector &&other) noexcept {
 			vector(std::move(other)).swap(*this);
 			return *this;
 		}
 
-		~vector() {
-			std::destroy(begin(), end());
-			raw_deleter{}(m_data);
+		~vector() = default;
+
+		constexpr void clear() {
+			split_buffer_.clear();
 		}
 
-		bool empty() { return m_size == 0; }
+		[[nodiscard]] constexpr size_type size() const {
+			return split_buffer_.size();
+		}
 
-		template <typename U> void push_back(U &&value) {
-			if (is_full()) {
-				push_back_slow_path(std::forward<U>(value));
+		[[nodiscard]] constexpr size_type capacity() const {
+			return split_buffer_.capacity();
+		}
+
+		[[nodiscard]] constexpr bool empty() const {
+			return split_buffer_.empty();
+		}
+
+		// Appends a new element to the end of the container. The element is constructed in-place.
+		// If an exception is thrown for any reason, this function has no effect(strong exception safety
+		// guarantee).
+		template <typename... Args>
+		requires std::is_constructible_v<T, Args...>
+		constexpr reference emplace_back(Args &&...args) {
+			if (size() != capacity()) {
+				emplace_back_assume_capacity(std::forward<Args>(args)...);
 			} else {
-				push_back_fast_path(std::forward<U>(value));
+				emplace_back_slow_path(std::forward<Args>(args)...);
+			}
+			return *(end() - 1);
+		}
+
+		constexpr void push_back(const_reference value) {
+			emplace_back(value);
+		}
+
+		constexpr void push_back(value_type &&value) {
+			emplace_back(std::move(value));
+		}
+
+		constexpr reference front() {
+			return *begin();
+		}
+
+		constexpr const_reference front() const {
+			return *begin();
+		}
+
+		constexpr reference back() {
+			return *(end() - 1);
+		}
+
+		constexpr const_reference back() const {
+			return *(end() - 1);
+		}
+
+		constexpr reference operator[](size_type index) {
+			return *(begin() + index);
+		}
+
+		constexpr const_reference operator[](size_type index) const {
+			return *(begin() + index);
+		}
+
+		constexpr reference at(size_type index) {
+			if (index >= size()) {
+				throw std::out_of_range(
+				    "The request element is not within the range of the container, out-of-bounds access.");
+			}
+
+			return *(begin() + index);
+		}
+
+		constexpr const_reference at(size_type index) const {
+			if (index >= size()) {
+				throw std::out_of_range(
+				    "The request element is not within the range of the container, out-of-bounds access.");
+			}
+
+			return *(begin() + index);
+		}
+
+		constexpr void pop_back() {
+			split_buffer_.destruct_at_end();
+		}
+
+		constexpr void reserve(size_type new_capacity) {
+			if (new_capacity > capacity()) {
+				SplitBuffer<T> new_buf(new_capacity, 0);
+				size_type num_elements = size();
+				auto old_begin = split_buffer_.begin();
+				uninitialized_relocate(split_buffer_.begin(), split_buffer_.end(), new_buf.end());
+				new_buf.set_sentinel(num_elements);
+				split_buffer_.set_valid_range(old_begin, old_begin);
+				split_buffer_.swap(new_buf);
 			}
 		}
 
-		reference operator[](size_type idx) { return m_data[idx]; }
+	private:
+		SplitBuffer<T> split_buffer_;
 
-		const_reference operator[](size_type idx) const { return m_data[idx]; }
-
-		// precondition: !empty()
-		reference front() { return (*this)[0]; }
-		const_reference front() const { return (*this)[0]; }
-		reference back() { return (*this)[m_size - 1]; }
-		const_reference back() const { return (*this)[m_size - 1]; }
-
-		const T &at(std::size_t index) const {
-			if (index < 0 || index >= m_size)
-				throw std::out_of_range("Array index out of bounds!");
-
-			return m_data[index];
+		template <typename InputIterator>
+		constexpr void initialize_with_size(InputIterator first, size_type n) {
+			SplitBuffer<T> new_buf(n, 0);
+			auto iter{first};
+			for (size_t i{0uz}; i < n; ++iter, ++i) {
+				new_buf.construct_at_end(*iter);
+			}
+			split_buffer_.swap(new_buf);
 		}
 
-		void shrink_to_fit() {
+		template <typename InputIterator, typename Sentinel>
+		constexpr void initialize_with_sentinel(InputIterator first, Sentinel last) {
+			for (; first != last; ++first) {
+				emplace_back(*first);
+			}
+		}
 
-			raw_ptr mem = allocate_helper(m_size);
+		// Precondition: The vector must not have a memory allocation.
+		constexpr void reset() {
+			split_buffer_.reset();
+		}
 
-			// Copy/move the Ts from the old storage to new storage
-			if constexpr (std::is_nothrow_move_constructible_v<T>) {
-				std::uninitialized_move(m_data, m_data + m_size, mem.get());
+		template <typename... Args>
+		constexpr void grow_and_relocate(Args &&...args) {
+			size_type old_capacity = capacity();
+			size_type new_capacity = std::max<size_type>(2 * old_capacity, 8);
+			SplitBuffer<T> new_buf(new_capacity, size());
+			new_buf.construct_at_end(std::forward<Args>(args)...);
+			auto new_begin = new_buf.begin() - std::distance(begin(), end());
+			uninitialized_relocate(begin(), end(), new_begin);
+			new_buf.set_data(new_begin);
+			split_buffer_.set_sentinel(split_buffer_.begin());
+			split_buffer_.swap(new_buf);
+		}
+
+		template <typename... Args>
+		constexpr void emplace_back_assume_capacity(Args &&...args) {
+			if (split_buffer_.back_spare() == 0) {
+				if constexpr (std::is_nothrow_move_constructible_v<value_type>) {
+					value_type val_copy = value_type(std::forward<Args>(args)...);
+					size_type d = split_buffer_.front_spare();
+					d = (d + 1) / 2;
+					for (auto it{begin()}; it != end(); ++it) {
+						std::construct_at(std::addressof(*it) - d, std::move(*it));
+						std::destroy_at(std::addressof(*it));
+					}
+					split_buffer_.set_valid_range(begin() - d, begin() - d + size());
+					split_buffer_.construct_at_end(std::move(val_copy));
+				} else {
+					grow_and_relocate(std::forward<Args>(args)...);
+				}
 			} else {
-				std::uninitialized_copy(m_data, m_data + m_size, mem.get());
+				split_buffer_.construct_at_end(std::forward<Args>(args)...);
 			}
-
-			// Destroy objects in old storage and deallocate memory
-			for (auto p{m_data}; p < m_data + m_size; ++p) {
-				std::destroy_at<T>(p);
-			}
-			// Deallocate memory
-			pointer new_ptr = mem.release();
-			mem.reset(m_data);
-
-			// Reassign internal buffer pointer and set size and capacity
-			m_data = new_ptr;
-			m_capacity = m_size;
 		}
 
-		void pop_back() {
-			T *ptr_to_last = m_data + m_size - 1;
-			std::destroy_at(ptr_to_last);
-			--m_size;
-		}
-
-		bool operator==(const vector &other) const {
-			return size() == other.size() && std::equal(begin(), end(), other.begin());
-		}
-
-		void reserve(size_type new_capacity) {
-			if (new_capacity <= capacity())
-				return;
-
-			raw_ptr mem = allocate_helper(new_capacity);
-			copy_old_storage_to_new(m_data, m_size, mem.get()); // can throw
-
-			std::destroy(m_data, m_data + m_size);
-			pointer new_ptr = mem.release();
-			mem.reset(m_data);
-			m_data = new_ptr;
-			m_capacity = new_capacity;
-		}
-
-		void resize(size_type new_size) {
-			size_type current_size = m_size;
-			if (new_size == current_size)
-				return;
-
-			if (new_size < current_size) {
-				// Reduce the container to count elements
-				std::destroy(m_data + new_size, m_data + m_size);
-			}
-
-			if (new_size > current_size) {
-				reserve(new_size);
-
-				// Default construct elements at indicates
-				// [current_size,...,new_size-1]
-				std::uninitialized_value_construct(begin() + current_size, begin() + new_size);
-			}
-			m_size = new_size;
-		}
-
-		template <typename... Args> reference emplace_back(Args &&...args) {
-			if (is_full())
-				return emplace_back_slow_path(std::forward<Args>(args)...);
-			else
-				return emplace_back_fast_path(std::forward<Args>(args)...);
-		}
-
-		template <typename It> iterator insert(const_iterator pos, It first, It last) {
-			auto pos_ = const_cast<iterator>(pos);
-			auto first_ = first;
-			auto last_ = last;
-
-			if (first != last) {
-				size_type offset = std::distance(begin(), pos_);
-				size_type n = std::distance(first, last);
-				size_type num_elems_to_shift = std::distance(pos_, end());
-				size_type remaining_capacity = capacity() - size();
-
-				qx::vector<T> temp;
-				// handle self-referential insertion
-				if ((first_ >= begin() && first_ < end()) && last_ > begin() && last_ <= end()) {
-					for (auto it{first_}; it != last_; ++it)
-						temp.push_back(*it);
-
-					first_ = temp.begin();
-					last_ = temp.end();
-				}
-
-				if (n > remaining_capacity) {
-					size_type excess_capacity_reqd = std::max(static_cast<int>(n - remaining_capacity), 0);
-					reserve(capacity() + excess_capacity_reqd);
-					// The iterator pos is invalidated. Update it.
-					pos_ = std::next(begin(), offset);
-				}
-
-				// objects to displace (move or copy) from the
-				// [begin, end()] sequence into raw uninitialized
-				// memory
-				if (n < num_elems_to_shift) {
-					if constexpr (std::is_nothrow_move_constructible_v<T>) {
-						std::uninitialized_move(end() - n, end(), end());
-					} else {
-						std::uninitialized_copy(end() - n, end(), end());
-					}
-
-				} else {
-					size_type num_tail = std::max(static_cast<int>(n - num_elems_to_shift), 0);
-					if constexpr (std::is_nothrow_move_constructible_v<T>) {
-						std::uninitialized_move(pos_, end(), end() + num_tail);
-					} else {
-						std::uninitialized_copy(pos_, end(), end() + num_tail);
-					}
-				}
-
-				// objects to displace (copy or move) from [pos,end()]
-				// to the end of the container
-				if (n < num_elems_to_shift) {
-					if constexpr (std::is_nothrow_move_constructible_v<T>) {
-						std::move_backward(pos_, end() - n, end());
-					} else {
-						std::copy_backward(pos_, end() - n, end());
-					}
-				}
-
-				// objects from [first,last) to insert into raw
-				// uninitialized memory
-				const size_type num_tail = std::max(static_cast<int>(n - num_elems_to_shift), 0);
-				if (n >= num_elems_to_shift) {
-					if constexpr (std::is_nothrow_move_constructible_v<T>) {
-						std::uninitialized_move(last_ - num_tail, last_, end());
-					} else {
-						std::uninitialized_copy(last_ - num_tail, last_, end());
-					}
-				}
-
-				// objects to copy from [first,last) to pos
-				if (n < num_elems_to_shift) {
-					std::copy(first_, last_, pos_);
-				} else {
-					std::copy(first_, first_ + n - num_tail, pos_);
-				}
-
-				m_size += n;
-			}
-			return pos_;
+		template <typename... Args>
+		constexpr void emplace_back_slow_path(Args &&...args) {
+			grow_and_relocate(std::forward<Args>(args)...);
 		}
 	};
 } // namespace qx
+
+#endif
