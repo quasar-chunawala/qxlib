@@ -331,8 +331,9 @@ namespace qx {
 		    : vector() {
 			auto num_elements = std::distance(first, last);
 			SplitBuffer new_buf(num_elements, 0);
-			qx::uninitialized_move_if_no_except(first, last, new_buf.end());
+			qx::uninitialized_copy(first, last, new_buf.end());
 			new_buf.set_sentinel(num_elements);
+			new_buf.swap_layout(*this);
 		}
 
 		template <std::input_iterator InputIterator>
@@ -344,17 +345,18 @@ namespace qx {
 			SplitBuffer buf(initial_capacity, 0);
 			while (first != last) {
 				if (buf.size() == buf.capacity()) {
-					size_type old_capacity = capacity();
+					size_type old_capacity = buf.capacity();
 					size_type new_capacity = std::max(growth_factor * old_capacity, initial_capacity);
 					SplitBuffer new_buf(new_capacity, 0);
 					uninitialized_move_if_no_except(buf.begin(), buf.end(), new_buf.end());
 					new_buf.set_sentinel(element_count);
 					new_buf.construct_at_end(*first);
-					++element_count;
 					new_buf.swap(buf);
 				} else {
 					buf.construct_at_end(*first);
 				}
+				++first;
+				++element_count;
 			}
 			buf.swap_layout(*this);
 		}
