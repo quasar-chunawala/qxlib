@@ -228,8 +228,7 @@ namespace qx {
 			}
 
 			constexpr void destruct_at_end() {
-				end_--;
-				std::destroy_at(end_);
+				std::destroy_at(--end_);
 			}
 
 			constexpr void destruct_at_begin() {
@@ -257,6 +256,7 @@ namespace qx {
 				for (auto it{end()}; it != begin(); --it) {
 					destruct_at_end();
 				}
+				end_ = begin_;
 			}
 
 			constexpr void deallocate_storage() {
@@ -292,10 +292,11 @@ namespace qx {
 		      end_cap_{nullptr} {
 		}
 
-		explicit constexpr vector(size_type n) {
+		explicit constexpr vector(size_type n)
+		    : vector() {
 			SplitBuffer new_buf(n, 0);
 			qx::uninitialized_default_construct(new_buf.begin(), new_buf.begin() + n);
-			new_buf.swap_layout(this);
+			new_buf.swap_layout(*this);
 		}
 
 		pointer begin() {
@@ -314,17 +315,19 @@ namespace qx {
 			return end_;
 		}
 
-		constexpr vector(size_type n, const_reference value) {
+		constexpr vector(size_type n, const_reference value)
+		    : vector() {
 			SplitBuffer new_buf(n, 0);
 			for (auto i{0uz}; i < n; ++i) {
 				new_buf.construct_at_end(value);
 			}
 			new_buf.set_sentinel(n);
-			new_buf.swap_layout(this);
+			new_buf.swap_layout(*this);
 		}
 
 		template <std::forward_iterator ForwardIterator>
-		constexpr vector(ForwardIterator first, ForwardIterator last) {
+		constexpr vector(ForwardIterator first, ForwardIterator last)
+		    : vector() {
 			auto num_elements = std::distance(first, last);
 			SplitBuffer new_buf(num_elements, 0);
 			qx::uninitialized_move_if_no_except(first, last, new_buf.end());
@@ -332,7 +335,8 @@ namespace qx {
 		}
 
 		template <std::input_iterator InputIterator>
-		constexpr vector(InputIterator first, InputIterator last) {
+		constexpr vector(InputIterator first, InputIterator last)
+		    : vector() {
 			auto element_count{0uz};
 			constexpr size_type initial_capacity{8};
 			constexpr size_type growth_factor{2};
@@ -354,7 +358,8 @@ namespace qx {
 			buf.swap_layout(*this);
 		}
 
-		constexpr vector(const vector &other) {
+		constexpr vector(const vector &other)
+		    : vector() {
 			SplitBuffer new_buf(other.capacity(), 0);
 			new_buf.copy_to_end(other);
 			new_buf.swap_layout(*this);
@@ -485,7 +490,7 @@ namespace qx {
 		}
 
 		constexpr void pop_back() {
-			std::destroy_at(end_--);
+			std::destroy_at(--end_);
 		}
 
 		constexpr void reserve(size_type new_capacity) {
@@ -537,12 +542,11 @@ namespace qx {
 		template <typename... Args>
 		constexpr void emplace_back_slow_path(Args &&...args) {
 			size_type old_capacity = capacity();
-			size_type old_size = size();
 			size_type new_capacity = std::max<size_type>(2 * old_capacity, 8);
 			SplitBuffer new_buf(new_capacity, 0);
 			new_buf.construct_at_end(std::forward<Args>(args)...);
-			auto new_begin = new_buf.begin_ - old_size;
-			new_buf.mov
+			qx::uninitialized_move_if_no_except(begin_, end_, new_buf.begin());
+			new_buf.swap_layout(*this);
 		}
 	};
 } // namespace qx
