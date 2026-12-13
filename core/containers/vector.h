@@ -541,11 +541,14 @@ namespace qx {
 
 		template <typename... Args>
 		constexpr void emplace_back_slow_path(Args &&...args) {
+			size_type old_size = size();
 			size_type old_capacity = capacity();
 			size_type new_capacity = std::max<size_type>(2 * old_capacity, 8);
-			SplitBuffer new_buf(new_capacity, 0);
+			SplitBuffer new_buf(new_capacity, old_size);
 			new_buf.construct_at_end(std::forward<Args>(args)...);
-			qx::uninitialized_move_if_no_except(begin_, end_, new_buf.begin());
+			auto new_begin = new_buf.begin() - old_size;
+			qx::uninitialized_move_if_no_except(begin_, end_, new_begin);
+			new_buf.set_data(new_begin);
 			new_buf.swap_layout(*this);
 		}
 	};
