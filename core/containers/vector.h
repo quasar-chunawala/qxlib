@@ -296,6 +296,7 @@ namespace qx {
 		    : vector() {
 			SplitBuffer new_buf(n, 0);
 			qx::uninitialized_default_construct(new_buf.begin(), new_buf.begin() + n);
+			new_buf.set_sentinel(n);
 			new_buf.swap_layout(*this);
 		}
 
@@ -393,7 +394,7 @@ namespace qx {
 
 		constexpr void deallocate_storage() {
 			if (begin_) {
-				::operator delete(begin_, capacity());
+				::operator delete(begin_, capacity() * sizeof(value_type));
 			}
 		}
 
@@ -403,6 +404,7 @@ namespace qx {
 
 		constexpr void clear() {
 			std::destroy(begin(), end());
+			end_ = begin_;
 		}
 
 		constexpr void destroy_and_deallocate_storage() {
@@ -536,7 +538,8 @@ namespace qx {
 
 		template <typename... Args>
 		constexpr void emplace_back_assume_capacity(Args &&...args) {
-			std::construct_at(end_++, std::forward<Args>(args)...);
+			std::construct_at(end_, std::forward<Args>(args)...);
+			++end_;
 		}
 
 		template <typename... Args>
