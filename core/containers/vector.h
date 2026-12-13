@@ -500,7 +500,8 @@ namespace qx {
 		constexpr void reserve(size_type new_capacity) {
 			if (new_capacity > capacity()) {
 				SplitBuffer new_buf(new_capacity, 0);
-				new_buf.copy_to_end(*this);
+				auto new_end = qx::uninitialized_move_if_no_except(begin_, end_, new_buf.begin());
+				new_buf.set_sentinel(new_end);
 				new_buf.swap_layout(*this);
 			}
 		}
