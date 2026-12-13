@@ -478,7 +478,7 @@ namespace qx {
 		constexpr reference at(size_type index) {
 			if (index >= size()) {
 				throw std::out_of_range(
-				    "The request element is not within the range of the container, out-of-bounds access.");
+				    "The requested element is not within the range of the container, out-of-bounds access.");
 			}
 
 			return *(begin() + index);
@@ -487,7 +487,7 @@ namespace qx {
 		constexpr const_reference at(size_type index) const {
 			if (index >= size()) {
 				throw std::out_of_range(
-				    "The request element is not within the range of the container, out-of-bounds access.");
+				    "The requested element is not within the range of the container, out-of-bounds access.");
 			}
 
 			return *(begin() + index);
