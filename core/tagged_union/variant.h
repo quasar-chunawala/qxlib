@@ -82,7 +82,7 @@ namespace qx {
 		 * via @c std::swap. Otherwise, the alternatives are exchanged
 		 * by using a temporary.
 		 */
-		void swap(variant<Ts...> &other) noexcept {
+		constexpr void swap(variant<Ts...> &other) noexcept {
 			using std::swap;
 			if (m_idx == other.m_idx) {
 				// swap(get<m_idx>(*this), tools::get<m_idx>(other));
@@ -91,7 +91,9 @@ namespace qx {
 				}(std::make_index_sequence<sizeof...(Ts)>());
 			} else {
 				auto p = std::move(*this);
+				std::destroy_at(this);
 				std::construct_at(this, std::move(other));
+				std::destroy_at(&other);
 				std::construct_at(&other, std::move(p));
 			}
 		}
@@ -118,10 +120,7 @@ namespace qx {
 		 * @p T to the variant.
 		 */
 		template <tools::exists<Ts...> T> constexpr variant<Ts...> &operator=(T &&element) {
-			this->~variant();
-			constexpr size_t i = tools::find_index_of_v<T, Ts...>;
-			tools::construct_at<i>(m_data, TOOLS_FWD(element));
-			m_idx = i;
+			variant(TOOLS_FWD(element)).swap(*this);
 			return *this;
 		}
 
